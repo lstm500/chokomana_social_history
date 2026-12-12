@@ -1,0 +1,3 @@
+[server]
+# 写真をまとめた static/rekishi_images.bin を、アプリから少しずつ読めるようにする。
+enableStaticServing = true
