@@ -1066,23 +1066,46 @@ function makeQuestion(id){
   if (part) return bookQuestion(part);
   return null;
 }
+// 出題の優先（2026-12-17、ちょこまな共通）：
+// ①やったことない問題（答えた記録がない）と前回まちがえた問題を先に（その中はランダム）。
+// ②次に、正解したことはあるが正解率が低い問題（80%未満）を正解率の低い順に。③その次に、しばらく出ていない問題（最後に答えた日が古い順）。
+function cmQuizResults(){ return load("quiz-results") || {}; }
+function cmPriorityKey(id, results){
+  const r = results[id];
+  if (!r || typeof r !== "object" || r.last === false) return [0, Math.random()];
+  if (r.n && r.c / r.n < 0.8) return [1, r.c / r.n];
+  return [2, r.t || 0];
+}
+// ids(x) が返す問題のうち、いちばん優先の高いものでならべる。
+function cmPriorityFirst(list, ids, results){
+  const best = x => ids(x).map(id => cmPriorityKey(id, results)).sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0];
+  return list.map(x => [best(x), x]).sort((a,b)=>a[0][0]-b[0][0]||a[0][1]-b[0][1]).map(p => p[1]);
+}
+function cmRecordResult(id, ok){
+  const results = cmQuizResults(), old = (results[id] && typeof results[id] === "object") ? results[id] : {n:0, c:0};
+  results[id] = {n:old.n + 1, c:old.c + (ok ? 1 : 0), last:ok, t:Date.now()};
+  save("quiz-results", results);
+}
 function pickQuiz(menu){
+  const results = cmQuizResults();
   if (menu === "history.eras.station") {
     const ids = eraIds();
-    const pool = shuffle([...ids.slice(0,-1).map(e=>"history.eras.next."+e), ...ids.slice(1).map(e=>"history.eras.prev."+e), ...ids.map(e=>"history.eras.desc."+e)]);
+    const pool = cmPriorityFirst(shuffle([...ids.slice(0,-1).map(e=>"history.eras.next."+e), ...ids.slice(1).map(e=>"history.eras.prev."+e), ...ids.map(e=>"history.eras.desc."+e)]), q=>[q], results);
     const out = [], used = new Set();
     for (const q of pool) { const era = q.split(".").at(-1); if (used.has(era)) continue; used.add(era); out.push(q); if (out.length===D.quiz_count) break; }
     return out;
   }
   if (menu === "history.photos.era") {
-    const byEra = {}; for (const p of Object.values(D.photos)) (byEra[p.era] ||= []).push(p.key);
-    return shuffle(Object.keys(byEra)).slice(0,D.quiz_count).map(e=>"history.photo."+shuffle(byEra[e])[0]);
+    const byEra = {}; for (const p of Object.values(D.photos)) (byEra[p.era] ||= []).push("history.photo."+p.key);
+    return cmPriorityFirst(shuffle(Object.keys(byEra)), e=>byEra[e], results).slice(0,D.quiz_count)
+      .map(e=>cmPriorityFirst(shuffle(byEra[e]), q=>[q], results)[0]);
   }
-  if (menu === "history.people.who") return shuffle(D.people.map(p=>"history.person."+p.id)).slice(0,D.quiz_count);
+  if (menu === "history.people.who") return cmPriorityFirst(shuffle(D.people.map(p=>"history.person."+p.id)), q=>[q], results).slice(0,D.quiz_count);
   const meta = D.menus[menu];
   const parts = bookPool(meta.section, meta.star_only);
   const byItem = {}; for (const p of parts) (byItem[p.item.id] ||= []).push(p);
-  return shuffle(Object.values(byItem)).slice(0,D.quiz_count).map(list=>shuffle(list)[0].id);
+  return cmPriorityFirst(shuffle(Object.values(byItem)), list=>list.map(p=>p.id), results).slice(0,D.quiz_count)
+    .map(list=>cmPriorityFirst(shuffle(list), p=>[p.id], results)[0].id);
 }
 
 // ---------- 本の問題 ----------
@@ -1175,6 +1198,7 @@ function answer(opt, method){
   wake(); stopListening(); stopSpeech();
   const q = quiz.q, right = opt === q.correct;
   quiz.answered = true; quiz.results[quiz.index] = right;
+  if (!quiz.lookup) cmRecordResult(q.id, right);
   if (quiz.attempt) Object.assign(quiz.attempt.questions.at(-1), {choice:opt, answered:time(), input_method:method, heard_full:!!quiz.heardFull});
   diagnostic("answer",{qid:q.id, correct:right, method, ms:Math.round(performance.now()-quiz.shownAt)});
   for (const b of $("choices").querySelectorAll("button")) {
