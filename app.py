@@ -24,7 +24,8 @@ import streamlit as st
 from streamlit.components.v1 import declare_component
 
 SOURCE = "history"
-VERSION = "history-basics-1"
+VERSION = "history-explore-2"
+OLD_VERSION = "history-basics-1"   # 「時代たんけん」にまとめる前の版。送り残した記録だけ受け取る。
 APP_VERSION = "1.0.0"
 CATALOG_REVISION = VERSION + ":catalog-1"
 HUB_URL = "https://chokomana-hkgx4uyxxezjtr2sj35jwj.streamlit.app/"
@@ -116,6 +117,99 @@ PEOPLE = [
          line="{病気|びょうき}の もとを {研究|けんきゅう}した お{医者|いしゃ}さん。"),
 ]
 PERSON_IDS = [person["id"] for person in PEOPLE]
+
+
+# ---- ことばカード（初級） ------------------------------------------------------------------
+# 時代ごとの大事なことば。説明は、本の文章を使わず、このアプリのために書いたもの。
+# 時代|id|ことば|読み|説明（説明には、ことばそのものを入れない。クイズで説明からことばを選ぶため）
+WORD_ROWS = """
+jomon|kaizuka|{貝塚|かいづか}|かいづか|{大昔|おおむかし}の {人|ひと}が、{食|た}べた {貝|かい}がらなどを すてた ところ。
+jomon|jomondoki|{縄文土器|じょうもんどき}|じょうもんどき|{縄|なわ}を ころがして もようを つけた、{土|つち}を {焼|や}いた うつわ。
+jomon|tateana|たて{穴住居|あなじゅうきょ}|たてあなじゅうきょ|{地面|じめん}を ほって {柱|はしら}を {立|た}て、{草|くさ}の {屋根|やね}を かけた {家|いえ}。
+jomon|dogu|{土偶|どぐう}|どぐう|{土|つち}で つくった {人|ひと}の {形|かたち}の {人形|にんぎょう}。おいのりに {使|つか}ったと {考|かんが}えられている。
+jomon|sannai|{三内丸山遺跡|さんないまるやまいせき}|さんないまるやまいせき|{青森県|あおもりけん}で {見|み}つかった、とても {大|おお}きな むらの あと。
+yayoi|inasaku|{稲作|いなさく}|いなさく|{田|た}んぼで お{米|こめ}を {育|そだ}てること。{大陸|たいりく}から {伝|つた}わった。
+yayoi|takayuka|{高床倉庫|たかゆかそうこ}|たかゆかそうこ|とれた お{米|こめ}を しまう、ゆかの {高|たか}い {建物|たてもの}。ねずみや しめりけを ふせぐ。
+yayoi|yayoidoki|{弥生土器|やよいどき}|やよいどき|うすくて かたい、かざりの {少|すく}ない {土|つち}の うつわ。
+yayoi|dotaku|{銅鐸|どうたく}|どうたく|{青銅|せいどう}で つくった つりがねの {形|かたち}の {道具|どうぐ}。まつりに {使|つか}った。
+yayoi|yamatai|{邪馬台国|やまたいこく}|やまたいこく|{女王|じょおう}が おさめていた、30ほどの くにを まとめた {国|くに}。
+kofun|kofun|{古墳|こふん}|こふん|{王|おう}や {力|ちから}の ある {人|ひと}の ために、{土|つち}を もり{上|あ}げて つくった {大|おお}きな おはか。
+kofun|zenpo|{前方後円墳|ぜんぽうこうえんふん}|ぜんぽうこうえんふん|{四角|しかく}と {丸|まる}を つなげた、かぎあなの ような {形|かたち}の おはか。
+kofun|haniwa|{埴輪|はにわ}|はにわ|おはかの まわりに ならべた、{人|ひと}や {馬|うま}や {家|いえ}の {形|かたち}の {焼|や}き{物|もの}。
+kofun|toraijin|{渡来人|とらいじん}|とらいじん|{中国|ちゅうごく}や {朝鮮半島|ちょうせんはんとう}から {来|き}て、{漢字|かんじ}や {技術|ぎじゅつ}を {伝|つた}えた {人|ひと}びと。
+kofun|yamato|{大和政権|やまとせいけん}|やまとせいけん|{今|いま}の {奈良県|ならけん}を {中心|ちゅうしん}に、{王|おう}と {豪族|ごうぞく}が つくった まとまり。
+asuka|kenpo17|{十七条|じゅうしちじょう}の{憲法|けんぽう}|じゅうしちじょうのけんぽう|{役人|やくにん}の {心|こころ}がまえを しめした きまり。「{和|わ}を {大切|たいせつ}に」で {始|はじ}まる。
+asuka|kenzuishi|{遣隋使|けんずいし}|けんずいし|{進|すす}んだ しくみや {文化|ぶんか}を {学|まな}ぶため、{中国|ちゅうごく}の「{隋|ずい}」に {送|おく}った {使|つか}い。
+asuka|horyuji|{法隆寺|ほうりゅうじ}|ほうりゅうじ|{今|いま}も のこる、{世界|せかい}で いちばん {古|ふる}い {木|き}の {建物|たてもの}の お{寺|てら}。
+asuka|taika|{大化|たいか}の{改新|かいしん}|たいかのかいしん|{天皇|てんのう}を {中心|ちゅうしん}に した {国|くに}づくりを {始|はじ}めた、{政治|せいじ}の {大|おお}きな {改革|かいかく}。
+asuka|taiho|{大宝律令|たいほうりつりょう}|たいほうりつりょう|{国|くに}を おさめる ための きまりを まとめた、はじめての {本格的|ほんかくてき}な {法律|ほうりつ}。
+nara|heijokyo|{平城京|へいじょうきょう}|へいじょうきょう|{中国|ちゅうごく}の {都|みやこ}を {手本|てほん}に して、{奈良|なら}に つくった {都|みやこ}。
+nara|daibutsu|{東大寺|とうだいじ}の{大仏|だいぶつ}|とうだいじのだいぶつ|{仏教|ぶっきょう}の {力|ちから}で {国|くに}を {守|まも}ろうと つくった、とても {大|おお}きな {仏像|ぶつぞう}。
+nara|shosoin|{正倉院|しょうそういん}|しょうそういん|{天皇|てんのう}の {宝物|たからもの}を しまった {倉|くら}。{遠|とお}い {国|くに}から {来|き}た {品|しな}も ある。
+nara|kentoshi|{遣唐使|けんとうし}|けんとうし|{中国|ちゅうごく}の「{唐|とう}」に {送|おく}った {使|つか}い。{船|ふね}で {海|うみ}を わたった。
+nara|manyoshu|{万葉集|まんようしゅう}|まんようしゅう|{天皇|てんのう}から {農民|のうみん}まで、いろいろな {人|ひと}の {歌|うた}を {集|あつ}めた {本|ほん}。
+heian|heiankyo|{平安京|へいあんきょう}|へいあんきょう|{京都|きょうと}に つくられ、その{後|ご} 1000{年|ねん}{以上|いじょう} {都|みやこ}だった ところ。
+heian|kizoku|{貴族|きぞく}|きぞく|{朝廷|ちょうてい}で {高|たか}い {位|くらい}に つき、はなやかな くらしを した {人|ひと}びと。
+heian|kana|かな{文字|もじ}|かなもじ|{漢字|かんじ}を もとに {日本|にほん}で つくられた、ひらがなと カタカナ。
+heian|genji|{源氏物語|げんじものがたり}|げんじものがたり|{紫式部|むらさきしきぶ}が {書|か}いた、{長|なが}い {物語|ものがたり}。
+heian|byodoin|{平等院鳳凰堂|びょうどういんほうおうどう}|びょうどういんほうおうどう|10{円玉|えんだま}に えがかれている、{京都府|きょうとふ}{宇治市|うじし}の {建物|たてもの}。
+heian|bushi|{武士|ぶし}|ぶし|{土地|とち}を {守|まも}るために {武器|ぶき}を {持|も}ち、{戦|たたか}うことを {仕事|しごと}に した {人|ひと}びと。
+kamakura|bakufu|{鎌倉幕府|かまくらばくふ}|かまくらばくふ|{源頼朝|みなもとのよりとも}が {開|ひら}いた、{武士|ぶし}が {政治|せいじ}を する しくみ。
+kamakura|goon|ご{恩|おん}と{奉公|ほうこう}|ごおんとほうこう|{将軍|しょうぐん}が {土地|とち}を {守|まも}り、{武士|ぶし}は {将軍|しょうぐん}の ために {戦|たたか}う という むすびつき。
+kamakura|shikken|{執権|しっけん}|しっけん|{将軍|しょうぐん}を {助|たす}ける {役|やく}。{北条氏|ほうじょうし}が この{役|やく}に ついて {政治|せいじ}を {動|うご}かした。
+kamakura|genko|{元寇|げんこう}|げんこう|モンゴルの {国|くに}「{元|げん}」が、2{回|かい} {日本|にほん}に せめてきた できごと。
+kamakura|shikimoku|{御成敗式目|ごせいばいしきもく}|ごせいばいしきもく|{武士|ぶし}の ために つくられた、はじめての きまり。さいばんの よりどころに なった。
+muromachi|bakufu2|{室町幕府|むろまちばくふ}|むろまちばくふ|{足利尊氏|あしかがたかうじ}が {京都|きょうと}に {開|ひら}いた、{武士|ぶし}の {政治|せいじ}の しくみ。
+muromachi|kinkaku|{金閣|きんかく}|きんかく|{足利義満|あしかがよしみつ}が {京都|きょうと}に {建|た}てた、{金|きん}ぱくを はった {建物|たてもの}。
+muromachi|ginkaku|{銀閣|ぎんかく}|ぎんかく|{足利義政|あしかがよしまさ}が {京都|きょうと}に {建|た}てた、おちついた ふんいきの {建物|たてもの}。
+muromachi|onin|{応仁|おうにん}の{乱|らん}|おうにんのらん|{京都|きょうと}で 11{年|ねん}も つづいた {大|おお}きな {戦|たたか}い。このあと {戦国|せんごく}の {世|よ}に なった。
+muromachi|suibokuga|{水墨画|すいぼくが}|すいぼくが|すみの こい・うすいで えがく {絵|え}。{雪舟|せっしゅう}が {有名|ゆうめい}。
+muromachi|gekokujo|{下剋上|げこくじょう}|げこくじょう|{身分|みぶん}の {下|した}の {者|もの}が、{実力|じつりょく}で {上|うえ}の {者|もの}を たおすこと。
+azuchi|teppo|{鉄砲|てっぽう}|てっぽう|ポルトガル{人|じん}が {種子島|たねがしま}に {伝|つた}えた {武器|ぶき}。{戦|たたか}い{方|かた}を {大|おお}きく {変|か}えた。
+azuchi|kirisuto|キリスト{教|きょう}|きりすときょう|ザビエルが {日本|にほん}に {伝|つた}えた、ヨーロッパの {教|おし}え。
+azuchi|rakuichi|{楽市|らくいち}・{楽座|らくざ}|らくいちらくざ|だれでも {自由|じゆう}に {商売|しょうばい}が できるように した きまり。{織田信長|おだのぶなが}が {行|おこな}った。
+azuchi|kenchi|{太閤検地|たいこうけんち}|たいこうけんち|{全国|ぜんこく}の {田畑|たはた}の {広|ひろ}さと、とれる お{米|こめ}の {量|りょう}を しらべたこと。
+azuchi|katanagari|{刀狩|かたながり}|かたながり|{農民|のうみん}から {刀|かたな}や やりを とりあげたこと。{豊臣秀吉|とよとみひでよし}が {行|おこな}った。
+azuchi|sekigahara|{関ヶ原|せきがはら}の{戦|たたか}い|せきがはらのたたかい|1600{年|ねん}、{徳川家康|とくがわいえやす}が {勝|か}って {天下|てんか}を とる きっかけに なった {戦|たたか}い。
+edo|edobakufu|{江戸幕府|えどばくふ}|えどばくふ|{徳川家康|とくがわいえやす}が {開|ひら}き、およそ 260{年|ねん} つづいた {武士|ぶし}の {政治|せいじ}の しくみ。
+edo|sankin|{参勤交代|さんきんこうたい}|さんきんこうたい|{大名|だいみょう}が 1{年|ねん}おきに、{自分|じぶん}の {国|くに}と {江戸|えど}を {行|い}き{来|き}する きまり。
+edo|sakoku|{鎖国|さこく}|さこく|{外国|がいこく}との {行|い}き{来|き}や {貿易|ぼうえき}を、きびしく {制限|せいげん}したこと。
+edo|terakoya|{寺子屋|てらこや}|てらこや|{町|まち}や {村|むら}の {子|こ}どもが、{読|よ}み・{書|か}き・そろばんを {習|なら}った ところ。
+edo|ukiyoe|{浮世絵|うきよえ}|うきよえ|{町|まち}の {人|ひと}びとに {人気|にんき}だった {絵|え}。{版画|はんが}で たくさん {刷|す}られた。
+edo|kurofune|{黒船|くろふね}|くろふね|1853{年|ねん}に アメリカの ペリーが {乗|の}ってきた、{黒|くろ}い {大|おお}きな {船|ふね}。
+meiji|ishin|{明治維新|めいじいしん}|めいじいしん|{江戸幕府|えどばくふ}が {終|お}わり、{新|あたら}しい {国|くに}の しくみを つくった {大|おお}きな {改革|かいかく}。
+meiji|kaika|{文明開化|ぶんめいかいか}|ぶんめいかいか|{鉄道|てつどう}・ガス{灯|とう}・{洋服|ようふく}など、{西洋|せいよう}の ものが どんどん {入|はい}ってきたこと。
+meiji|haihan|{廃藩置県|はいはんちけん}|はいはんちけん|{藩|はん}を やめて {県|けん}を {置|お}き、{国|くに}が {全国|ぜんこく}を まとめて おさめるように したこと。
+meiji|tomioka|{富岡製糸場|とみおかせいしじょう}|とみおかせいしじょう|{群馬県|ぐんまけん}に {国|くに}が つくった、{生糸|きいと}を つくる {大|おお}きな {工場|こうじょう}。
+meiji|teikokukenpo|{大日本帝国憲法|だいにっぽんていこくけんぽう}|だいにっぽんていこくけんぽう|1889{年|ねん}に できた、アジアで はじめての {本格的|ほんかくてき}な {憲法|けんぽう}。
+meiji|nichiro|{日露戦争|にちろせんそう}|にちろせんそう|1904{年|ねん}に {始|はじ}まった、{日本|にほん}と ロシアの {戦争|せんそう}。
+taisho|democracy|{大正|たいしょう}デモクラシー|たいしょうでもくらしー|「{政治|せいじ}に みんなの {声|こえ}を」と もとめる {動|うご}きが {広|ひろ}がったこと。
+taisho|ww1|{第一次世界大戦|だいいちじせかいたいせん}|だいいちじせかいたいせん|1914{年|ねん}に ヨーロッパで {始|はじ}まった、{世界|せかい}を まきこむ {大|おお}きな {戦争|せんそう}。
+taisho|komesodo|{米騒動|こめそうどう}|こめそうどう|お{米|こめ}の ねだんが {上|あ}がりすぎて、{全国|ぜんこく}で さわぎが おきた できごと。
+taisho|shinsai|{関東大震災|かんとうだいしんさい}|かんとうだいしんさい|1923{年|ねん}、{東京|とうきょう}や {横浜|よこはま}が {大|おお}きな ひがいを うけた {地震|じしん}。
+taisho|senkyo|{普通選挙法|ふつうせんきょほう}|ふつうせんきょほう|25さい{以上|いじょう}の {男|おとこ}の {人|ひと}なら、だれでも {投票|とうひょう}できるように した {法律|ほうりつ}。
+showa|taiheiyo|{太平洋戦争|たいへいようせんそう}|たいへいようせんそう|1941{年|ねん}に {始|はじ}まり、1945{年|ねん}に {終|お}わった、{日本|にほん}と アメリカなどとの {戦争|せんそう}。
+showa|genbaku|{原子爆弾|げんしばくだん}|げんしばくだん|1945{年|ねん}8{月|がつ}、{広島|ひろしま}と {長崎|ながさき}に {落|お}とされた ばくだん。
+showa|kenpo|{日本国憲法|にほんこくけんぽう}|にほんこくけんぽう|{戦争|せんそう}の あとに できた、{今|いま}の {日本|にほん}の いちばん {大切|たいせつ}な きまり。
+showa|seicho|{高度経済成長|こうどけいざいせいちょう}|こうどけいざいせいちょう|{工業|こうぎょう}が のびて、くらしが どんどん ゆたかに なった {時期|じき}。
+showa|shinkansen|{東海道新幹線|とうかいどうしんかんせん}|とうかいどうしんかんせん|1964{年|ねん}に {東京|とうきょう}と {大阪|おおさか}の {間|あいだ}で {走|はし}りはじめた、ゆめの {超特急|ちょうとっきゅう}。
+showa|olympic|{東京|とうきょう}オリンピック（1964{年|ねん}）|とうきょうおりんぴっく|1964{年|ねん}に、アジアで はじめて {開|ひら}かれた スポーツの {大会|たいかい}。
+heisei|shohizei|{消費税|しょうひぜい}|しょうひぜい|{買|か}い{物|もの}を するときに はらう {税金|ぜいきん}。1989{年|ねん}に {始|はじ}まった。
+heisei|hanshin|{阪神|はんしん}・{淡路大震災|あわじだいしんさい}|はんしんあわじだいしんさい|1995{年|ねん}、{兵庫県|ひょうごけん}を {中心|ちゅうしん}に {大|おお}きな ひがいが {出|で}た {地震|じしん}。
+heisei|higashi|{東日本大震災|ひがしにほんだいしんさい}|ひがしにほんだいしんさい|2011{年|ねん}、{東北地方|とうほくちほう}を {中心|ちゅうしん}に {大|おお}きな {津波|つなみ}が おそった {地震|じしん}。
+heisei|internet|インターネット|いんたーねっと|{世界中|せかいじゅう}の コンピューターを つなぐ しくみ。{平成|へいせい}の {間|あいだ}に {広|ひろ}まった。
+heisei|ondanka|{地球温暖化|ちきゅうおんだんか}|ちきゅうおんだんか|{地球|ちきゅう}の {気温|きおん}が {上|あ}がっていく {問題|もんだい}。{世界|せかい}で {対策|たいさく}を {話|はな}し{合|あ}っている。
+reiwa|hajimari|{令和|れいわ}の はじまり|れいわのはじまり|2019{年|ねん}5{月|がつ}に {新|あたら}しい {天皇|てんのう}が {位|くらい}に つき、{元号|げんごう}が {変|か}わったこと。
+reiwa|corona|{新型|しんがた}コロナウイルス|しんがたころなういるす|2020{年|ねん}ごろから {世界中|せかいじゅう}に {広|ひろ}がった {病気|びょうき}の もと。マスクや {手洗|てあら}いが {広|ひろ}まった。
+reiwa|tokyo2020|{東京|とうきょう}2020オリンピック|とうきょうにーぜろにーぜろおりんぴっく|{病気|びょうき}の {流行|りゅうこう}で 1{年|ねん} のびて、2021{年|ねん}に {開|ひら}かれた スポーツの {大会|たいかい}。
+reiwa|ai|{生成|せいせい}AI|せいせいえーあい|{文章|ぶんしょう}や {絵|え}を つくる コンピューターの しくみ。{急|きゅう}に {広|ひろ}まった。
+"""
+WORDS = []
+for _row in WORD_ROWS.strip().splitlines():
+    _era, _key, _name, _reading, _line = re.split(r"\|(?![^{}]*\})", _row)   # ふりがなの中の | では区切らない
+    WORDS.append(dict(id=_key, era=_era, name=_name, reading=_reading, line=_line))
+WORD_IDS = [word["id"] for word in WORDS]
+assert len(set(WORD_IDS)) == len(WORD_IDS) and all(word["era"] in ERA_INDEX for word in WORDS)
 
 # 写真（Wikimedia Commons）。説明文はこのアプリのために書いたもの。
 PHOTO_ROWS = """
@@ -300,7 +394,49 @@ for _key, _name in zip(SECTION_KEYS, SECTIONS):
         MENUS[_ident] = dict(label=f"本の問題：{_name}" + ("（★）" if _star else "（全部）"),
                              category="book_" + _key, stamp="本の問題", level=5 if _star else 6,
                              skill="history.book." + _key, section=_name, star_only=_star)
-SKILLS = {"history.eras.order": "時代の名前と順番", "history.photos.era": "写真から時代を考える",
+# ---- 時代たんけん（2027-01、いまの形） -------------------------------------------------------
+# 時代を1つ選び、カードを見てからクイズに答える。初級は新しく書いた問題、中級・上級は本の問題が中心。
+# 中級の本の問題は★（★が3つ未満の時代は全部）、上級は全部。本の問題が3つ未満の時代に、その級はない。
+LEVELS = {1: ("beginner", "初級", 5, 0), 2: ("intermediate", "中級", 7, 5), 3: ("advanced", "上級", 9, 7)}  # 名前・問題数・本の問題の数
+EXPLORE_MENUS = {
+    "history.explore." + key: dict(label=f"時代たんけん（{label}）", category="explore_" + key, stamp="時代たんけん",
+                                   level=level, level_label=label, count=count, book_count=book, skill="history.explore")
+    for level, (key, label, count, book) in LEVELS.items()}
+
+
+def base_question_ids(era):
+    """初級の問題：前後の時代・時代の説明・写真・人物・ことばカード。"""
+    index = ERA_INDEX[era]
+    ids = ["history.eras.desc." + era]
+    if index + 1 < len(ERA_IDS):
+        ids.append("history.eras.next." + era)
+    if index:
+        ids.append("history.eras.prev." + era)
+    ids += ["history.photo." + key for key in PHOTO_IDS if PHOTOS[key]["era"] == era]
+    ids += ["history.person." + person["id"] for person in PEOPLE if person["era"] == era]
+    return ids + ["history.word." + word["id"] for word in WORDS if word["era"] == era]
+
+
+def book_level_ids(era, level, book_index):
+    """その時代・級の本の問題。"""
+    parts = [ident for ident, meta in book_index.items() if meta["era"] == era]
+    if level == 2:
+        star = [ident for ident in parts if book_index[ident]["star"]]
+        parts = star if len(star) >= 3 else parts
+    return parts if level >= 2 and len(parts) >= 3 else []
+
+
+def explore_question_ids(era, level, book_index):
+    return set(base_question_ids(era)) | set(book_level_ids(era, level, book_index))
+
+
+# 時代ごとの本の問題の数（★・全部）。画面が、本を読みこむ前に級のボタンを出すために使う。
+BOOK_ERA_COUNTS = {"jomon": (3, 3), "yayoi": (9, 16), "kofun": (2, 14), "asuka": (30, 36), "nara": (31, 36),
+                   "heian": (39, 55), "kamakura": (41, 60), "muromachi": (58, 74), "azuchi": (30, 34),
+                   "edo": (114, 146), "meiji": (91, 106), "taisho": (19, 27), "showa": (56, 75), "heisei": (2, 5)}
+
+
+SKILLS = {"history.explore": "時代たんけん", "history.eras.order": "時代の名前と順番", "history.photos.era": "写真から時代を考える",
           "history.people.who": "時代の人物", **{"history.book." + k: "本の問題：" + n
                                                 for k, n in zip(SECTION_KEYS, SECTIONS)}}
 
@@ -328,6 +464,11 @@ def correct_answer(ident, book_index):
         if m.group(1) not in PERSON_IDS:
             raise ValueError("unknown person")
         return m.group(1)
+    m = re.fullmatch(r"history\.word\.([a-z0-9]+)", ident)
+    if m:
+        if m.group(1) not in WORD_IDS:
+            raise ValueError("unknown word")
+        return m.group(1)
     if ident in book_index:
         return book_index[ident]["answer"]
     raise ValueError("unknown question")
@@ -348,20 +489,35 @@ def question_prompt(ident, book, book_index):
     if m:
         p = next(p for p in PEOPLE if p["id"] == m.group(1))
         return f"「{strip_ruby(p['line'])}」のは だれ？"
+    m = re.fullmatch(r"history\.word\.([a-z0-9]+)", ident)
+    if m:
+        w = next(w for w in WORDS if w["id"] == m.group(1))
+        return f"「{strip_ruby(w['line'])}」は なに？（{strip_ruby(w['name'])}）"
     meta = book_index[ident]
     item = next(i for i in book if i["id"] == meta["item"])
     part = item["parts"][meta["index"]]
-    return f"{item['id']} {part['label']} " + (part["q"] or item["stem"] or "")
+    return strip_ruby(f"{item['id']} {part['label']} " + (part["q"] or item["stem"] or ""))
 
 
 def all_question_ids(book_index):
     ids = [f"history.eras.next.{e}" for e in ERA_IDS[:-1]] + [f"history.eras.prev.{e}" for e in ERA_IDS[1:]]
     ids += [f"history.eras.desc.{e}" for e in ERA_IDS]
     ids += [f"history.photo.{k}" for k in PHOTO_IDS] + [f"history.person.{p}" for p in PERSON_IDS]
+    ids += [f"history.word.{w}" for w in WORD_IDS]
     return ids + sorted(book_index)
 
 
+def explore_menus_of(ident, book_index):
+    """その問題が出る「時代たんけん」の級。"""
+    meta = book_index.get(ident)
+    if not meta:
+        return list(EXPLORE_MENUS)
+    return [menu for menu, info in EXPLORE_MENUS.items()
+            if ident in book_level_ids(meta["era"], info["level"], book_index)]
+
+
 def question_menu(ident, book_index):
+    """まとめる前の版（OLD_VERSION）のメニュー。"""
     if ident.startswith("history.eras."):
         return ["history.eras.station"]
     if ident.startswith("history.photo."):
@@ -379,35 +535,58 @@ def catalog(book, book_index):
                     entry_type=kind, entry_id=ident, payload=payload)
     for ident, label in SKILLS.items():
         yield entry("skill", ident, dict(skill_id=ident, label=label))
-    for ident, menu in MENUS.items():
-        if ident.startswith("history.book.") and not book:
+    names = list(EXPLORE_MENUS)
+    for index, (ident, menu) in enumerate(EXPLORE_MENUS.items()):
+        if menu["level"] >= 2 and not book:
             continue
         yield entry("menu", ident, dict(menu_id=ident, label=menu["label"], category_id=menu["category"],
-            difficulty_id=f"level{menu['level']}", difficulty_order=menu["level"],
-            planned_question_count=QUIZ_COUNT, question_count_default=QUIZ_COUNT,
-            estimated_duration_ms=150_000, duration_basis="provisional", skill_ids=[menu["skill"]],
-            age_min=1, age_max=100, selection_instructions=[menu["label"] + "を5問"]))
+            category_label="時代たんけん", difficulty_id=f"level{menu['level']}", difficulty_label=menu["level_label"],
+            difficulty_order=menu["level"], progression_group_id="history.explore",
+            next_menu_ids=names[index + 1:index + 2] if book else [],
+            planned_question_count=menu["count"], question_count_default=menu["count"],
+            estimated_duration_ms=120_000 + menu["count"] * 40_000, duration_basis="provisional",
+            skill_ids=[menu["skill"]], age_min=1, age_max=100, is_active=True,
+            selection_instructions=["時代を1つ選んで、カードを見る", f"クイズに{menu['count']}問答える"]))
+    # まとめる前のメニュー（駅クイズ・写真クイズ・人物クイズ・本の問題）は、もう出さない。
+    for ident, menu in MENUS.items():
+        yield entry("menu", ident, dict(menu_id=ident, label=menu["label"], category_id=menu["category"],
+            difficulty_id=f"level{menu['level']}", difficulty_order=menu["level"], is_active=False,
+            planned_question_count=QUIZ_COUNT, question_count_default=QUIZ_COUNT, skill_ids=[menu["skill"]]))
     for ident in all_question_ids(book_index):
-        menus = question_menu(ident, book_index)
+        menus = explore_menus_of(ident, book_index)
+        if not menus:
+            continue
         yield entry("question", ident, dict(question_id=ident, prompt=question_prompt(ident, book, book_index),
-            label=question_prompt(ident, book, book_index), skill_ids=[MENUS[menus[0]]["skill"]],
-            question_family_id=MENUS[menus[0]]["skill"], menu_ids=menus, assessment_method="automatic"))
+            label=question_prompt(ident, book, book_index), skill_ids=["history.explore"],
+            question_family_id="history.explore", menu_ids=menus, assessment_method="automatic"))
 
 
 # ---- 学習記録 ----------------------------------------------------------------------------
 def build_records(raw, profile, book_index, assignment=None, now=None):
     attempt = UUID(raw["id"])
     menu_id = raw.get("menu")
-    menu = MENUS.get(menu_id)
+    version = raw.get("content_version")
+    era = raw.get("era")
+    if version == VERSION and menu_id in EXPLORE_MENUS and era in ERA_INDEX:
+        menu = EXPLORE_MENUS[menu_id]
+        total = menu["count"]
+        if menu["level"] >= 2 and not book_level_ids(era, menu["level"], book_index):
+            raise ValueError("book unavailable")
+        allowed_ids = explore_question_ids(era, menu["level"], book_index)
+        allowed = allowed_ids.__contains__
+    elif version == OLD_VERSION and menu_id in MENUS:
+        menu, total, era = MENUS[menu_id], QUIZ_COUNT, None
+        if menu_id.startswith("history.book.") and not book_index:
+            raise ValueError("book unavailable")
+        allowed = lambda ident: menu_id in question_menu(ident, book_index)
+    else:
+        raise ValueError("invalid attempt")
     lo, hi = parse(raw["started"]), parse(raw["ended"])
     status = raw.get("status")
     items = raw.get("questions")
-    if (attempt.version != 4 or not menu or raw.get("content_version") != VERSION
-            or status not in ("completed", "abandoned") or not isinstance(items, list)
-            or len(items) > QUIZ_COUNT or not lo <= hi <= (now or datetime.now(timezone.utc)) + timedelta(minutes=5)):
+    if (attempt.version != 4 or status not in ("completed", "abandoned") or not isinstance(items, list)
+            or len(items) > total or not lo <= hi <= (now or datetime.now(timezone.utc)) + timedelta(minutes=5)):
         raise ValueError("invalid attempt")
-    if menu_id.startswith("history.book.") and not book_index:
-        raise ValueError("book unavailable")
     events = []
 
     def add(when, kind, payload, question=None, occurrence=None, segment=None):
@@ -415,18 +594,18 @@ def build_records(raw, profile, book_index, assignment=None, now=None):
 
     voice = raw.get("voice") is True
     start = dict(menu_id=menu_id, category_id=menu["category"], difficulty_id=f"level{menu['level']}",
-                 planned_question_count=QUIZ_COUNT, mode="challenge",
-                 settings_snapshot={"activity": menu["category"], "question_count": QUIZ_COUNT,
+                 planned_question_count=total, mode="challenge", **({"era_id": era} if era else {}),
+                 settings_snapshot={"activity": menu["category"], "question_count": total,
                                     "read_aloud": voice, "speech_rate": raw.get("rate") if isinstance(
                                         raw.get("rate"), (int, float)) else None})
     if (assignment and raw.get("assignment") == assignment.get("plan_item_id")
-            and menu_id == assignment.get("menu_id") and assignment.get("content_version") == VERSION):
+            and menu_id == assignment.get("menu_id") and assignment.get("content_version") == version):
         start["plan_item_id"] = assignment["plan_item_id"]
     add(lo, "session_started", start)
     previous, correct, answered, seen = lo, 0, 0, set()
     for index, item in enumerate(items):
         ident = item.get("id")
-        if not isinstance(ident, str) or ident in seen or menu_id not in question_menu(ident, book_index):
+        if not isinstance(ident, str) or ident in seen or not allowed(ident):
             raise ValueError("invalid question")
         seen.add(ident)
         right_answer = correct_answer(ident, book_index)
@@ -439,7 +618,7 @@ def build_records(raw, profile, book_index, assignment=None, now=None):
             raise ValueError("invalid time")
         occurrence = str(uuid5(attempt, ident))
         add(shown, "item_presented", dict(presentation_kind="first", parent_occurrence_id=None, order=index + 1,
-            answer_exposed_before=False, choice_order=options), ident, occurrence)
+            answer_exposed_before=bool(era) and ident in book_index, choice_order=options), ident, occurrence)
         previous = shown
         choice = item.get("choice")
         if choice is None:
@@ -462,7 +641,7 @@ def build_records(raw, profile, book_index, assignment=None, now=None):
                                      "worked_example_seen": False, "parent_help": False,
                                      "read_aloud_finished": heard_before},
             answer_latency_ms=int((when - shown).total_seconds() * 1000)), ident, occurrence)
-    if status == "completed" and answered != QUIZ_COUNT:
+    if status == "completed" and answered != total:
         raise ValueError("invalid completion")
     intervals = raw.get("intervals")
     if not isinstance(intervals, list) or len(intervals) > 500:
@@ -482,7 +661,7 @@ def build_records(raw, profile, book_index, assignment=None, now=None):
             sorted(events, key=lambda event: event[0]), 1):
         event = dict(schema_version=1, source_app=SOURCE, profile_id=profile, attempt_id=str(attempt),
                      event_id=str(uuid5(attempt, f"event:{sequence}")), app_version=APP_VERSION,
-                     content_version=VERSION, event_type=kind, occurred_at=iso(when), sequence=sequence,
+                     content_version=version, event_type=kind, occurred_at=iso(when), sequence=sequence,
                      question_id=question, occurrence_id=occurrence, segment_id=segment, payload=payload)
         event["event_hash"] = hashlib.sha256(json.dumps(event, sort_keys=True, ensure_ascii=False,
                                                         separators=(",", ":")).encode()).hexdigest()
@@ -490,7 +669,7 @@ def build_records(raw, profile, book_index, assignment=None, now=None):
     medal = None if status != "completed" else dict(
         source_app=SOURCE, profile_id=profile, attempt_id=str(attempt), category_key=menu["category"],
         category_label=menu["stamp"], stamp_char="歴", reading="れき", difficulty=f"level{menu['level']}",
-        correct_count=correct, total_count=QUIZ_COUNT, grade=medal_grade(correct, QUIZ_COUNT), finished_at=iso(hi))
+        correct_count=correct, total_count=total, grade=medal_grade(correct, total), finished_at=iso(hi))
     return records, medal
 
 
@@ -530,6 +709,17 @@ h2{font-size:clamp(1.15rem,3.6vw,1.5rem);margin:6px 0 8px}
 .menu-grid small{display:block;color:var(--muted);font-weight:500;font-size:.76rem;line-height:1.4}
 .menu-grid .last{display:block;font-size:.72rem;color:#7a5c19}
 .step{display:inline-block;font-size:.7rem;font-weight:800;color:#fff;background:#9a6b3f;border-radius:6px;padding:0 6px;margin-right:4px}
+h3.sub{font-size:1rem;margin:12px 0 4px;color:var(--accent)}
+.words{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin:6px 0}
+.word{padding:8px 10px;border:1px solid var(--edge);border-radius:12px;background:var(--panel)}
+.word b{display:block;font-size:1.05rem}
+.word p{font-size:.95rem;line-height:1.9}
+.word .src{font-size:.72rem;color:var(--muted)}
+.levels{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.levels button{flex:1 1 150px}
+.levels button.done{border-color:var(--ok)}
+.badges{font-size:.72rem;color:var(--ok);font-weight:800;white-space:nowrap}
+#feedback .card{margin-top:6px;font-size:.95rem;line-height:1.9}
 details.parents{margin-top:14px;border-top:1px solid var(--edge);padding-top:6px}
 details.parents summary{cursor:pointer;font-weight:700;color:var(--accent);min-height:40px;padding:6px 0}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
@@ -649,7 +839,8 @@ footer{margin-top:14px;padding-top:6px;border-top:1px solid var(--edge);font-siz
 <div class="sync"><span id="connection" role="status"></span><button id="retry" type="button" hidden>もう一度つなぐ</button></div>
 
 <section id="v-menu">
-  <h2>どこから はじめる？</h2>
+  <h2>{時代|じだい}たんけん</h2>
+  <p class="note">{時代|じだい}を 1つ えらんで、カードを {見|み}てから クイズに {答|こた}えるよ。</p>
   <div class="menu-grid" id="menu-grid"></div>
   <details class="parents">
     <summary>おうちの人へ</summary>
@@ -657,6 +848,7 @@ footer{margin-top:14px;padding-top:6px;border-top:1px solid var(--edge);font-siz
     <div class="tools"><input id="lookup-id" placeholder="問題ID（例：history.book.312.1）" autocomplete="off"><button id="lookup-go" type="button">問題IDで開く</button></div>
     <p id="lookup-msg" class="note" role="status"></p>
     <div class="tools">
+      <button id="open-book" type="button">本の問題と答えの一覧</button>
       <button id="export-log" type="button">UI・通信ログを保存</button>
       <button id="export-records" type="button">学習記録（端末内）を保存</button>
     </div>
@@ -679,7 +871,20 @@ footer{margin-top:14px;padding-top:6px;border-top:1px solid var(--edge);font-siz
   <p class="lead" id="station-line"></p>
   <div class="photos" id="station-photos"></div>
   <div class="people" id="station-people"></div>
+  <h3 class="sub" id="words-head">ことばカード</h3>
+  <div class="words" id="station-words"></div>
+  <div class="tools" id="station-extra"></div>
+  <h3 class="sub">クイズに ちょうせん</h3>
+  <div class="levels" id="station-levels"></div>
+  <p class="note" id="station-msg" role="status"></p>
   <div class="neighbors"><button id="go-prev" type="button"></button><button id="go-line" type="button">{路線図|ろせんず}</button><button id="go-next" type="button"></button></div>
+</section>
+
+<section id="v-study" hidden>
+  <h2 id="study-title"></h2>
+  <p class="note">クイズの まえに、カードを {読|よ}もう。【　】の ことばが、クイズに {出|で}るよ。</p>
+  <div class="words" id="study-cards"></div>
+  <div class="tools"><button id="study-read" type="button">🔊 よむ</button><button id="study-start" type="button" class="primary">クイズを はじめる ▶</button></div>
 </section>
 
 <section id="v-quiz" hidden>
@@ -710,7 +915,7 @@ footer{margin-top:14px;padding-top:6px;border-top:1px solid var(--edge);font-siz
     <p class="note">{範囲|はんい}を えらぶ</p>
     <div class="seg" id="book-sections"></div>
     <div class="seg" id="book-star"></div>
-    <div class="tools"><button id="book-start" type="button" class="primary">5{問|もん} チャレンジ</button><button id="book-list-toggle" type="button">{問題|もんだい}と{答|こた}えの{一覧|いちらん}</button></div>
+    <div class="tools"><button id="book-start" type="button" class="primary" hidden>5{問|もん} チャレンジ</button><button id="book-list-toggle" type="button">{問題|もんだい}と{答|こた}えの{一覧|いちらん}</button></div>
     <div class="booklist" id="book-list" hidden></div>
   </div>
 </section>
@@ -873,6 +1078,7 @@ window.addEventListener("message", event => {
   if (lastGoTop === null) lastGoTop = goTop;
   else if (goTop !== lastGoTop) { lastGoTop = goTop; leaveQuiz(); show("menu"); }
   if (args.book && view === "book") drawBook();
+  if (args.book && waitingExplore) { const w = waitingExplore; waitingExplore = null; if (view === "station" && station === w.index) setTimeout(()=>startExplore(w.index, w.level), 0); }
   if (args.book && waitingLookup) { const id = waitingLookup; waitingLookup = null; setTimeout(()=>openLookup(id), 0); }
   const ack = args.ack;
   if (ack && ack.id === pending?.id) {
@@ -900,7 +1106,7 @@ window.addEventListener("message", event => {
     } else if (action === "log") {
       if (ack.status !== "logged" && sent.logRows) pendingLogs.unshift(...sent.logRows.slice(0, 300-pendingLogs.length));
     } else if (action === "book") {
-      if (ack.status !== "book_ready") drawBook(ack.status);
+      if (ack.status !== "book_ready") { drawBook(ack.status); if (waitingExplore) { waitingExplore = null; $("station-msg").textContent = "本の問題を開けませんでした。おうちの人に知らせてください。"; } }
     }
   }
   updateConnection();
@@ -941,35 +1147,52 @@ function photoFigure(p, withCaption=true){
 }
 
 // ---------- 画面の切りかえ ----------
-const TITLES = {menu:"じだいの えき", line:"じだいの えき", station:"じだいの えき", quiz:"クイズ", book:"本の問題", edo:"江戸と いま"};
+const TITLES = {menu:"時代たんけん", line:"じだいの えき", station:"時代たんけん", study:"カードを 読もう", quiz:"クイズ", book:"本の問題", edo:"江戸と いま"};
 function show(next){
   stopSpeech(); stopListening();
   view = next;
-  for (const v of ["menu","line","station","quiz","book","edo"]) $("v-"+v).hidden = v !== next;
+  for (const v of ["menu","line","station","study","quiz","book","edo"]) $("v-"+v).hidden = v !== next;
   $("title").textContent = TITLES[next];
   if (next === "menu") drawMenu();
   if (next === "line") drawLine();
   diagnostic("view",{to:next});
   window.scrollTo?.(0,0); resize();
 }
-const MENU_ITEMS = [
-  {key:"line", icon:"🚉", step:"1", title:"じだいの{駅|えき}を {見|み}る", sub:"{縄文|じょうもん}から {令和|れいわ}まで、{時代|じだい}の{順番|じゅんばん}"},
-  {key:"history.eras.station", icon:"❓", step:"1", title:"じだいの{駅|えき} クイズ", sub:"つぎの{駅|えき}は？ まえの{駅|えき}は？"},
-  {key:"history.photos.era", icon:"📷", step:"2", title:"くらしの{写真|しゃしん} クイズ", sub:"この{写真|しゃしん}は どの{時代|じだい}？"},
-  {key:"history.people.who", icon:"👤", step:"3", title:"{人物|じんぶつ}カード クイズ", sub:"{時代|じだい}の ヒーローは だれ？"},
-  {key:"edo", icon:"🏮", step:"＋", title:"{江戸|えど}と いまの {東京|とうきょう}", sub:"むかしと いまを {見|み}くらべる"},
-  {key:"book", icon:"📘", step:"5", title:"{本|ほん}の{問題|もんだい}", sub:"おうちの{人|ひと}と いっしょに"},
-];
-function lastResult(menu){
-  const h = (cache?.history || []).filter(r=>r.menu===menu || (menu==="book" && r.menu.startsWith("history.book."))).at(-1);
-  if (!h) return "";
-  return `まえの けっか：${h.correct}/${h.total}`;
+// ---------- 時代たんけん（級と進みぐあい） ----------
+const LEVEL_MENUS = () => Object.entries(D.explore).sort((a,b)=>a[1].level-b[1].level).map(([id,m])=>({id,...m}));
+function levelMenu(level){ return LEVEL_MENUS().find(m=>m.level===level); }
+function exploreDone(era, level){ const id = levelMenu(level).id; return (cache?.history || []).some(r=>r.menu===id && r.era===era); }
+// 中級は★の問題（★が3つ未満の時代は全部）、上級は全部。本の問題が3つ未満の時代に、その級はない。
+function bookCount(era, level){
+  const [star, all] = D.book_counts[era] || [0,0];
+  const n = level===2 ? (star>=3 ? star : all) : all;
+  return level>=2 && n>=3 ? n : 0;
 }
+function levelExists(era, level){ return level===1 || (args.book_ready && bookCount(era, level)>0); }
+function assignedLevel(){ const m = args.assignment?.plan_item_id && D.explore[args.assignment.menu_id]; return m ? m.level : 0; }
+function levelOpen(era, level){ return level===1 || exploreDone(era, level-1) || assignedLevel()===level; }
+// つぎに やる ところ：「きょうやること」で出た級があればその級。なければ、初級を全部の時代→中級→上級の順。
+function nextTarget(){
+  const want = assignedLevel();
+  for (const level of want ? [want] : [1,2,3]) {
+    const i = D.eras.findIndex(e=>levelExists(e.id, level) && !exploreDone(e.id, level) && (want || levelOpen(e.id, level)));
+    if (i >= 0) return {index:i, level};
+  }
+  return want ? {index:D.eras.findIndex(e=>levelExists(e.id, want)), level:want} : null;
+}
+function badges(era){ return [1,2,3].filter(l=>levelExists(era,l) && exploreDone(era,l)).map(l=>levelMenu(l).level_label[0]+"✔").join(" "); }
 function drawMenu(){
-  $("menu-grid").replaceChildren(...MENU_ITEMS.map(item=>{
+  const target = nextTarget(), items = [];
+  if (target && target.index >= 0) {
+    const e = D.eras[target.index], m = levelMenu(target.level);
+    items.push({icon:"▶", title:(assignedLevel() ? "きょうの かだい：" : "つづきから：")+`${e.name}{時代|じだい}（${m.level_label}）`,
+                sub:`カードを {見|み}て、クイズ ${m.count}{問|もん}`, run:()=>openStation(target.index)});
+  }
+  items.push({icon:"🚉", title:"{時代|じだい}を えらぶ", sub:"{縄文|じょうもん}から {令和|れいわ}まで（{路線図|ろせんず}）", run:()=>show("line")});
+  $("menu-grid").replaceChildren(...items.map(item=>{
     const b = document.createElement("button"); b.type = "button";
-    b.innerHTML = `<span class="icon" aria-hidden="true">${item.icon}</span><span><b><span class="step">${item.step}</span>${ruby(item.title)}</b><small>${ruby(item.sub)}</small><span class="last">${esc(lastResult(item.key))}</span></span>`;
-    b.onclick = () => { wake(); if (item.key==="line") show("line"); else if (item.key==="edo") openEdo(); else if (item.key==="book") openBook(); else startQuiz(item.key); };
+    b.innerHTML = `<span class="icon" aria-hidden="true">${item.icon}</span><span><b>${ruby(item.title)}</b><small>${ruby(item.sub)}</small></span>`;
+    b.onclick = () => { wake(); item.run(); };
     return b;
   }));
 }
@@ -985,7 +1208,7 @@ function drawLine(){
   const seen = visited();
   $("line").replaceChildren(...D.eras.map((e,i)=>{
     const li = document.createElement("li"), b = document.createElement("button"); b.type = "button";
-    b.innerHTML = `<span class="dot" style="border-color:${e.color}"></span><span><span class="st-name">${ruby(e.name)}</span><br><span class="st-start">${ruby(e.start)}</span></span><span class="done-mark">${seen.has(e.id)?"✔":""}</span>`;
+    b.innerHTML = `<span class="dot" style="border-color:${e.color}"></span><span><span class="st-name">${ruby(e.name)}</span><br><span class="st-start">${ruby(e.start)}</span></span><span class="badges">${esc(badges(e.id))}</span>`;
     b.onclick = () => { wake(); openStation(i); };
     li.append(b); return li;
   }));
@@ -1006,6 +1229,15 @@ function openStation(i){
     d.innerHTML = `<span class="badge" style="background:${e.color}">${esc(plain(p.name)[0])}</span><div><b>${ruby(p.name)}</b><p></p></div>`;
     speakable(d.querySelector("p"), p.line); return d;
   }));
+  const words = D.words.filter(w=>w.era===e.id);
+  $("words-head").hidden = !words.length;
+  $("station-words").replaceChildren(...words.map(w=>{
+    const d = document.createElement("div"); d.className = "word";
+    d.innerHTML = `<b>${ruby(w.name)}</b><p></p>`; speakable(d.querySelector("p"), w.line); return d;
+  }));
+  $("station-extra").replaceChildren();
+  if (e.id === "edo") { const b = document.createElement("button"); b.type = "button"; b.innerHTML = ruby("🏮 {江戸|えど}と いまを {見|み}くらべる"); b.onclick = () => { wake(); openEdo(); }; $("station-extra").append(b); }
+  drawLevels();
   const prev = D.eras[i-1], next = D.eras[i+1];
   $("go-prev").innerHTML = prev ? "◀ " + ruby(prev.name) : ""; $("go-prev").disabled = !prev; $("go-prev").style.visibility = prev ? "" : "hidden";
   $("go-next").innerHTML = next ? ruby(next.name) + " ▶" : ""; $("go-next").disabled = !next; $("go-next").style.visibility = next ? "" : "hidden";
@@ -1017,13 +1249,100 @@ function readStation(auto=false){
   const e = D.eras[station];
   const intro = document.createElement("span"); speakable(intro, `{${plain(e.name)}|${e.reading}}{時代|じだい}。`);
   intro.hidden = true; $("station-line").prepend(intro);
-  const els = [$("station-line"), ...$("station-photos").querySelectorAll("figcaption > span"), ...$("station-people").querySelectorAll("p")];
+  const els = [$("station-line"), ...$("station-photos").querySelectorAll("figcaption > span"), ...$("station-people").querySelectorAll("p"), ...$("station-words").querySelectorAll("p")];
   (auto ? autoSpeak : speakEl)(els, ()=>intro.remove());
 }
 $("station-read").onclick = () => { wake(); readStation(false); };
 $("go-prev").onclick = () => { wake(); if (station>0) openStation(station-1); };
 $("go-next").onclick = () => { wake(); if (station<D.eras.length-1) openStation(station+1); };
 $("go-line").onclick = () => { wake(); show("line"); };
+
+// ---------- 級のボタン・問題えらび・カード ----------
+function drawLevels(){
+  const e = D.eras[station];
+  $("station-msg").textContent = "";
+  $("station-levels").replaceChildren(...[1,2,3].filter(l=>levelExists(e.id,l)).map(level=>{
+    const m = levelMenu(level), open = levelOpen(e.id, level), done = exploreDone(e.id, level);
+    const b = document.createElement("button"); b.type = "button"; b.className = (level===1 ? "primary" : "") + (done ? " done" : "");
+    b.innerHTML = ruby(`${open ? "" : "🔒 "}${m.level_label}（${m.count}{問|もん}）${done ? " ✔" : ""}`);
+    b.onclick = () => {
+      wake();
+      if (!open) { $("station-msg").innerHTML = ruby(`${levelMenu(level-1).level_label}を おわると、${m.level_label}が ひらくよ。`); resize(); return; }
+      startExplore(station, level);
+    };
+    return b;
+  }));
+  resize();
+}
+function baseIds(era){
+  const ids = eraIds(), i = ids.indexOf(era), out = ["history.eras.desc."+era];
+  if (i+1 < ids.length) out.push("history.eras.next."+era);
+  if (i > 0) out.push("history.eras.prev."+era);
+  out.push(...Object.values(D.photos).filter(p=>p.era===era).map(p=>"history.photo."+p.key));
+  out.push(...D.people.filter(p=>p.era===era).map(p=>"history.person."+p.id));
+  return out.concat(D.words.filter(w=>w.era===era).map(w=>"history.word."+w.id));
+}
+function bookLevelParts(era, level){
+  let parts = bookParts().filter(p=>p.item.era===era);
+  if (level===2) { const star = parts.filter(p=>p.item.star); if (star.length>=3) parts = star; }
+  return level>=2 && parts.length>=3 ? parts : [];
+}
+function pickExplore(era, level){
+  // まず 初級の問題（ふり返り）、そのあと 本の問題。どちらも、やっていない問題・前にまちがえた問題を先に出す。
+  const results = cmQuizResults(), m = levelMenu(level);
+  const parts = bookLevelParts(era, level), nBook = Math.min(m.book_count, parts.length);
+  const book = cmPriorityFirst(shuffle(parts), p=>[p.id], results).slice(0, nBook);
+  // 同じ文の空らんは つづけて出す（カードも1枚にまとまる）。
+  book.sort((a,b)=>a.item.no-b.item.no || a.index-b.index);
+  const base = cmPriorityFirst(shuffle(baseIds(era)), q=>[q], results).slice(0, m.count-nBook);
+  return [...base, ...book.map(p=>p.id)];
+}
+let waitingExplore = null, study = null;
+function startExplore(index, level){
+  const e = D.eras[index], m = levelMenu(level);
+  if (level >= 2 && !args.book) {
+    waitingExplore = {index, level};
+    $("station-msg").textContent = "本の問題を読みこんでいます…";
+    if (!bookRequested && send("book")) bookRequested = true;
+    resize(); return;
+  }
+  const ids = pickExplore(e.id, level);
+  if (ids.length !== m.count) { $("station-msg").textContent = "問題を用意できませんでした。"; diagnostic("quiz_error",{qid:m.id}); return; }
+  const bookIds = ids.filter(id=>id.startsWith("history.book."));
+  if (!bookIds.length) { startQuiz(m.id, null, {era:e.id, ids}); return; }
+  study = {menu:m.id, era:e.id, ids};
+  $("station-msg").textContent = "";
+  show("study");
+  $("study-title").innerHTML = ruby(`${e.name}{時代|じだい}（${m.level_label}）`);
+  const seen = new Set(), cards = [];
+  for (const id of bookIds) {
+    const part = bookPartById(id), key = part.q ? id : part.item.id + (part.item.stem2 && part.index >= part.item.stem2_at ? ":2" : "");
+    if (seen.has(key)) continue; seen.add(key);
+    const d = document.createElement("div"); d.className = "word";
+    d.innerHTML = `<p></p><span class="src"></span>`;
+    speakable(d.querySelector("p"), bookCardText(part, bookIds));
+    d.querySelector(".src").textContent = `${part.item.id}${part.item.star ? " ★" : ""}`;
+    cards.push(d);
+  }
+  $("study-cards").replaceChildren(...cards);
+  diagnostic("study",{menu:m.id, era:e.id, cards:cards.length});
+  autoSpeak([...$("study-cards").querySelectorAll("p")]);
+  resize();
+}
+$("study-read").onclick = () => { wake(); speakEl([...$("study-cards").querySelectorAll("p")]); };
+$("study-start").onclick = () => { wake(); if (study) { const s = study; study = null; startQuiz(s.menu, null, {era:s.era, ids:s.ids}); } };
+// 本の文に 答えを入れた「カード」の文。marked の問題の答えは【　】で かこむ。
+function blankKey(part){ return part.label.replace(/^[①-⑨](?=[A-F])/,""); }
+function bookCardText(part, marked=[]){
+  const item = part.item, mark = p => marked.includes(p.id) ? `【${p.answer_r || p.answer}】` : (p.answer_r || p.answer);
+  if (part.q) return `${part.q.replace(/^（[A-F]）…/,"")} → ${mark(part)}`;
+  const second = item.stem2 && part.index >= item.stem2_at, stem = second ? item.stem2 : (item.stem || item.stem2 || "");
+  const fills = item.parts.filter((p,i)=>!p.q && (!item.stem2 || (i >= item.stem2_at) === !!second));
+  return stem.replace(/（([①-⑨A-F]?|　)）/g,(all,label)=>{
+    const lab = label === "　" ? "" : label, p = fills.find(x=>blankKey(x)===lab);
+    return p ? mark(p) : all;
+  });
+}
 
 // ---------- 問題づくり ----------
 function shuffle(a){ a=[...a]; for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
@@ -1062,8 +1381,18 @@ function makeQuestion(id){
             label:x=>personById(x).name, say:x=>personById(x).reading,
             explain:`${p.name}。${eraLabel(p.era)}{時代|じだい}の {人|ひと}です。`};
   }
+  if ((m = id.match(/^history\.word\.([a-z0-9]+)$/))) {
+    const w = D.words.find(x=>x.id===m[1]);
+    if (!w) return null;
+    // まちがいの選択肢は、同じ時代のカード（いっしょに習ったことば）から。
+    const same = shuffle(D.words.filter(x=>x.era===w.era && x.id!==w.id)), other = shuffle(D.words.filter(x=>x.era!==w.era));
+    const opts = shuffle([w.id, ...[...same, ...other].slice(0,2).map(x=>x.id)]);
+    const byId = x => D.words.find(y=>y.id===x);
+    return {id, kind:"word", prompt:`「${w.line}」 これは なに？`, options:opts, correct:w.id,
+            label:x=>byId(x).name, say:x=>byId(x).reading, explain:`${w.name}。${eraLabel(w.era)}{時代|じだい}の ことばです。`};
+  }
   const part = bookPartById(id);
-  if (part) return bookQuestion(part);
+  if (part) return bookQuestion(part, quiz?.ids || []);
   return null;
 }
 // 出題の優先（2026-12-17、ちょこまな共通）：
@@ -1118,18 +1447,19 @@ function bookParts(){
 }
 function bookPartById(id){ return bookParts().find(p=>p.id===id); }
 function bookPool(section, starOnly){ return bookParts().filter(p=>p.item.section===section && (!starOnly || p.item.star)); }
-const isPersonQ = p => /だれ|人物|人を|人々/.test(p.q || p.item.stem || "");
-function bookQuestion(part){
+const isPersonQ = p => /だれ|人物|人を|人々/.test(plain(p.q || p.item.stem || ""));
+function bookQuestion(part, round=[]){
   // まちがいの選択肢は、同じ時代・同じ種類（人物かどうか）・近い長さの答えから選ぶ。
   const ids = eraIds(), era = ids.indexOf(part.item.era), len = part.answer.length, person = isPersonQ(part);
-  const score = p => Math.abs(ids.indexOf(p.item.era)-era)*2 + (p.item.section===part.item.section?0:2)
+  // この回のカードで読んだことば（round）を、いちばん先に使う。
+  const score = p => Math.abs(ids.indexOf(p.item.era)-era)*2 + (p.item.section===part.item.section?0:2) + (round.includes(p.id)?-3:0)
     + (isPersonQ(p)===person?0:4) + Math.abs(p.answer.length-len)*.4 + Math.random();
   const seen = new Set([part.answer]), picks = [];
   for (const p of bookParts().filter(p=>p.answer!==part.answer).map(p=>[score(p),p]).sort((x,y)=>x[0]-y[0]).slice(0,10).sort(()=>Math.random()-.5)) {
     if (seen.has(p[1].answer)) continue; seen.add(p[1].answer); picks.push(p[1].answer); if (picks.length===2) break;
   }
   return {id:part.id, kind:"book", part, options:shuffle([part.answer,...picks]), correct:part.answer,
-          label:x=>x, say:x=>x.replace(/（[^）]*）/g,""), explain:""};
+          label:x=>bookParts().find(p=>p.answer===x)?.answer_r || x, say:x=>spoken(bookParts().find(p=>p.answer===x)?.answer_r || x).replace(/（[^）]*）/g,""), explain:""};
 }
 function blankHtml(text, current){
   // 本文の（①）や（A）を空らんにする。いま答える空らんだけ目立たせる。
@@ -1151,17 +1481,17 @@ function drawBookContext(q){
   // 「①の人物の…」のように前の小問を使う問題では、前の小問と答えを見せる。
   if (part.q) for (const ref of new Set(part.q.match(/[①-⑨](?=の|で|が|は|を|に|と)/g) || [])) {
     const prev = item.parts.find((p,i)=>i < part.index && p.label === ref);
-    if (prev) { const r = document.createElement("p"); r.className = "figure-note"; r.textContent = `${ref} ${prev.q || ""} → ${prev.answer}`; box.append(r); }
+    if (prev) { const r = document.createElement("p"); r.className = "figure-note"; r.innerHTML = ruby(`${ref} ${prev.q || ""} → ${prev.answer_r || prev.answer}`); box.append(r); }
   }
-  if (item.figure) { const f = document.createElement("p"); f.className = "figure-note"; f.textContent = "図・写真（本では絵や写真）："+item.figure; box.append(f); }
+  if (item.figure) { const f = document.createElement("p"); f.className = "figure-note"; f.innerHTML = ruby("図・写真（本では絵や写真）："+item.figure); box.append(f); }
 }
 
 // ---------- クイズ ----------
-function startQuiz(menu, single=null){
-  const ids = single ? [single] : pickQuiz(menu);
+function startQuiz(menu, single=null, round=null){
+  const ids = single ? [single] : round.ids;
   if (!ids.length) return;
   quiz = {menu, lookup:!!single, ids, index:0, results:[], attempt: single ? null : {
-    id:uuid(), menu, content_version:D.version, started:time(), ended:null, status:"active", questions:[], intervals:[],
+    id:uuid(), menu, era:round.era, content_version:D.version, started:time(), ended:null, status:"active", questions:[], intervals:[],
     voice:settings.voice, rate:settings.rate, assignment:args.assignment?.menu_id===menu ? args.assignment.plan_item_id : null}};
   show("quiz"); $("lookup-banner").hidden = !single;
   diagnostic("quiz_start",{menu, lookup:!!single});
@@ -1211,10 +1541,10 @@ function answer(opt, method){
   let body = q.explain;
   if (q.kind === "book") {
     const item = q.part.item, notes = [...(item.notes||[])];
-    body = `こたえ：{${q.part.answer}|${q.part.answer}}`;
-    fb.innerHTML = `<strong></strong> <span class="ex"></span>`;
+    fb.innerHTML = `<strong></strong> <span class="ex"></span><p class="card"></p>`;
+    speakable(fb.querySelector(".card"), bookCardText(q.part, [q.part.id]));
     const refs = document.createElement("div"); refs.className = "refs";
-    refs.innerHTML = notes.map(n=>`<div>※${esc(n)}</div>`).join("") + (item.refs||[]).map(r=>`<div><b>参考：${esc(r.title)}</b> ${esc(r.body)}</div>`).join("");
+    refs.innerHTML = notes.map(n=>`<div>※${ruby(n)}</div>`).join("") + (item.refs||[]).map(r=>`<div><b>参考：${ruby(r.title)}</b> ${ruby(r.body)}</div>`).join("");
     fb.append(refs);
   } else fb.innerHTML = `<strong></strong> <span class="ex"></span>`;
   speakable(fb.querySelector("strong"), head);
@@ -1222,7 +1552,7 @@ function answer(opt, method){
   if (q.kind==="book" && right) fb.querySelector(".ex").textContent = "";
   const last = quiz.index === quiz.ids.length-1;
   $("next").hidden = false; $("next").textContent = quiz.lookup ? "メニューへ" : last ? "けっかを 見る" : "つぎの もんだい ▶";
-  speakEl([fb.querySelector("strong"), fb.querySelector(".ex")]);
+  speakEl([fb.querySelector("strong"), fb.querySelector(".ex"), ...(right ? [] : fb.querySelectorAll(".card"))]);
   $("next").focus({preventScroll:true});
   resize();
 }
@@ -1237,10 +1567,10 @@ function finishQuiz(){
   const a = quiz.attempt; stopTime();
   a.ended = time(); a.status = "completed";
   const correct = quiz.results.filter(Boolean).length, total = quiz.ids.length;
-  cache.history = [...(cache.history||[]), {id:a.id, menu:a.menu, correct, total, at:a.ended}].slice(-200);
+  cache.history = [...(cache.history||[]), {id:a.id, menu:a.menu, era:a.era, correct, total, at:a.ended}].slice(-400);
   cache.queue.push(a); persist();
   const grade = total - correct <= 2 ? ["gold","silver","bronze"][total-correct] : "white";
-  medalInfo = {id:a.id, grade, correct, total, menu:a.menu, mode: profile ? "saving" : "local"};
+  medalInfo = {id:a.id, grade, correct, total, menu:a.menu, era:a.era, mode: profile ? "saving" : "local"};
   diagnostic("quiz_end",{menu:a.menu, correct, total});
   quiz = null;
   openMedal();
@@ -1260,7 +1590,7 @@ const GRADES = {gold:"金メダル！",silver:"銀メダル！",bronze:"銅メ�
 function openMedal(){
   $("medal-title").textContent = GRADES[medalInfo.grade];
   $("medal-stamp").className = "stamp " + medalInfo.grade;
-  $("medal-stamp").querySelector("small").textContent = D.menus[medalInfo.menu]?.stamp || "";
+  $("medal-stamp").querySelector("small").textContent = (D.explore[medalInfo.menu] || D.menus[medalInfo.menu])?.stamp || "";
   $("medal-score").textContent = `${medalInfo.total}もん中 ${medalInfo.correct}もん せいかい。しゅっぱつ しんこう！`;
   setMedal(medalInfo.mode);
   $("medal").showModal();
@@ -1278,7 +1608,7 @@ function setMedal(mode){
 }
 $("medal-retry").onclick = () => { setMedal("saving"); if (!sync()) setMedal("retry"); };
 $("medal-close").onclick = () => { $("medal").close(); show("menu"); };
-$("medal-again").onclick = () => { $("medal").close(); startQuiz(medalInfo.menu); };
+$("medal-again").onclick = () => { $("medal").close(); openStation(Math.max(0, eraIds().indexOf(medalInfo.era))); };
 
 // ---------- 声で答える ----------
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1361,18 +1691,18 @@ function drawBook(status){
   resize();
 }
 function bookMenu(){ return "history.book." + D.section_keys[bookSection] + (bookStar ? ".star" : ".all"); }
-$("book-start").onclick = () => { wake(); startQuiz(bookMenu()); };
+$("open-book").onclick = () => { wake(); openBook(); };
 $("book-list-toggle").onclick = () => { $("book-list").hidden = !$("book-list").hidden; if (!$("book-list").hidden) drawBookList(); resize(); };
 function drawBookList(){
   const items = args.book.filter(i=>i.section===D.sections[bookSection] && (!bookStar || i.star));
   $("book-list").replaceChildren(...items.map(item=>{
     const d = document.createElement("details"), s = document.createElement("summary");
-    s.textContent = `${item.id}${item.star?" ★":""}　${(item.parts[0].q || item.stem || "").slice(0,40)}…`;
+    s.textContent = `${item.id}${item.star?" ★":""}　${plain(item.parts[0].q || item.stem || "").slice(0,40)}…`;
     const body = document.createElement("div"); body.className = "note";
-    body.innerHTML = (item.source?`<div class="source-box">${esc(item.source)}</div>`:"") + (item.stem?`<p>${esc(item.stem)}</p>`:"")
-      + (item.figure?`<p class="figure-note">図：${esc(item.figure)}</p>`:"")
-      + item.parts.map(p=>`<p>${esc(p.label)} ${p.q?esc(p.q):""} → <span class="ans">${esc(p.answer)}</span>　<small>${esc(p.id)}</small></p>`).join("")
-      + (item.notes||[]).map(n=>`<p>※${esc(n)}</p>`).join("") + (item.refs||[]).map(r=>`<p><b>参考：${esc(r.title)}</b> ${esc(r.body)}</p>`).join("");
+    body.innerHTML = (item.source?`<div class="source-box">${esc(item.source)}</div>`:"") + (item.stem?`<p>${esc(plain(item.stem))}</p>`:"")
+      + (item.figure?`<p class="figure-note">図：${esc(plain(item.figure))}</p>`:"")
+      + item.parts.map(p=>`<p>${esc(p.label)} ${p.q?esc(plain(p.q)):""} → <span class="ans">${esc(p.answer)}</span>　<small>${esc(p.id)}</small></p>`).join("")
+      + (item.notes||[]).map(n=>`<p>※${esc(plain(n))}</p>`).join("") + (item.refs||[]).map(r=>`<p><b>参考：${esc(plain(r.title))}</b> ${esc(plain(r.body))}</p>`).join("");
     d.append(s, body); d.ontoggle = resize; return d;
   }));
 }
@@ -1731,7 +2061,9 @@ def process(message, state, configured):
                 raise PermissionError("invalid owner")
             raw = message["attempt"]
             stage = "record_validation"
-            book, _ = book_or_none() if str(raw.get("menu", "")).startswith("history.book.") else (None, "")
+            needs_book = (str(raw.get("menu", "")).startswith("history.book.")
+                          or EXPLORE_MENUS.get(raw.get("menu"), {}).get("level", 1) >= 2)
+            book, _ = book_or_none() if needs_book else (None, "")
             events, medal = build_records(raw, profile, book_parts(book), state.get("assignment"))
             stage = "record_save"
             saved = request("rpc/cm_history_save_v1", {"p_device_hash": state["proof"], "p_profile": profile,
@@ -2045,6 +2377,8 @@ STATIC_DATA = dict(
     menus={k: {key: v[key] for key in ("label", "category", "level", "stamp") if key in v}
            | {"section": v.get("section"), "star_only": v.get("star_only")} for k, v in MENUS.items()},
     sections=SECTIONS, section_keys=SECTION_KEYS, version=VERSION, quiz_count=QUIZ_COUNT,
+    words=WORDS, book_counts=BOOK_ERA_COUNTS, explore={k: {key: v[key] for key in ("level", "level_label", "count", "book_count", "stamp", "label")}
+                          for k, v in EXPLORE_MENUS.items()},
 )
 
 
