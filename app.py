@@ -862,6 +862,16 @@ button.primary rt,.rail rt{color:inherit}
 #exp-body .deck figure{margin:2px}
 #exp-body .deck .credit{font-size:.64rem}
 #exp-body .deck article{min-width:0}
+/* 絵と名前を1枚のカードにまとめる（どの絵がどの名前か、区切りが分かるように）。 */
+#exp-body .deck:not(.cars) article{display:flex;flex-direction:column;background:#fff;border:2px solid #b9c9c6;border-radius:16px;overflow:hidden;box-shadow:0 2px 5px rgba(0,0,0,.08)}
+#exp-body .deck:not(.cars):has(article){gap:18px 14px}
+#exp-body .deck:not(.cars) article figure{margin:0;max-width:none;width:100%;border:0;border-radius:0}
+#exp-body .deck:not(.cars) article figure img{border-radius:0}
+#exp-body .deck:not(.cars) article>button{width:100%;flex:1;border:0;border-top:4px solid var(--stripe,#409893);border-radius:0}
+#exp-body .cars article,.historyStrip>div{background:#fff;border:2px solid #b9c9c6;border-radius:16px;padding:6px;box-shadow:0 2px 5px rgba(0,0,0,.08)}
+#exp-body .cars:has(article){gap:14px}
+.historyStrip{gap:12px!important}
+.historyStrip>div b{display:block;padding:2px 4px}
 #exp-body article button{width:100%}
 #exp-body .reply{background:#dbf3e8;padding:13px;border-radius:14px;margin:10px 0}
 #exp-body .retryH{background:#ffedcf}
@@ -1180,6 +1190,8 @@ function speakEl(els, done){
     spans.forEach(s=>s.classList.remove("on"));
     if (i >= spans.length) { diagnostic("speech",{outcome:"end",ms:Math.round(performance.now()-started),chunks:spans.length}); done?.(true); return; }
     const span = spans[i++], u = new SpeechSynthesisUtterance(span.dataset.say);
+    // つぎの文の音声を、読んでいる間に先に取っておく（文と文の間で通信を待たない）。
+    try { window.cmCloudTts?.prefetch(spans.slice(i, i+3).map(x=>x.dataset.say)); } catch {}
     if (voice) u.voice = voice;
     u.lang = voice?.lang.replace("_","-") || "ja-JP";
     u.rate = settings.rate; u.volume = settings.volume/100;
@@ -3624,11 +3636,12 @@ def process(message, state, configured):
 # ・Azure のキーは Supabase 側だけに置く。ここで画面に渡すのは、日替わりの合言葉（キーそのものではない）だけ。
 CM_CLOUD_TTS_JS = r"""/* ちょこまな共通：読み上げをクラウドの日本語音声（Azure、Supabase の chokomana-tts 経由）に切り替える。
    既存の speechSynthesis.speak / cancel をそのまま包むので、各アプリの読み上げ処理は変えない。
+   音声の前後の無音は切って再生する（文を区切って読むと、区切りごとに長い間が空くため）。区切りの間は trimGap で決める。
    音声が取れないとき（未設定・通信失敗）は、これまでどおり端末の音声で読む。
-   無料枠を使い切ったとき（limited）は新しい音声を作りに行かず、保存済みの文だけクラウド音声、新しい文は端末の音声で読む。 v2 */
+   無料枠を使い切ったとき（limited）は新しい音声を作りに行かず、保存済みの文だけクラウド音声、新しい文は端末の音声で読む。 v3 */
 (()=>{
  if(window.cmCloudTts)return;
- const api=window.cmCloudTts={active:false,maxWait:2200,prefetch(){},configure(){}};
+ const api=window.cmCloudTts={active:false,maxWait:2200,trimGap:{comma:.1,stop:.26,other:.05},prefetch(){},configure(){}};
  const synth=window.speechSynthesis;
  if(!synth||typeof SpeechSynthesisUtterance==='undefined'||typeof fetch!=='function'||typeof Audio==='undefined')return;
  const proto=Object.getPrototypeOf(synth);
@@ -3636,7 +3649,27 @@ CM_CLOUD_TTS_JS = r"""/* ちょこまな共通：読み上げをクラウドの�
  const nativeFlag=name=>{try{return !!Object.getOwnPropertyDescriptor(proto,name).get.call(synth)}catch(e){return false}};
  let cfg=null,info=null,pingAt=0,pinging=null,failures=0,retryAt=0,postAt=0;
  let queue=[],current=null,serial=0,audio=null;
- const clips=new Map();
+ const clips=new Map(),trims=new Map();
+ // 音声を調べて、声が出ている範囲（秒）を覚える。Azure の音声は後ろに1秒近い無音が付く。
+ let decoder=null;
+ async function keep(blob){
+  const url=URL.createObjectURL(blob);
+  try{
+   const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+   if(AC){
+    decoder??=new AC(1,1,24000);
+    const buf=await decoder.decodeAudioData(await blob.arrayBuffer()),d=buf.getChannelData(0),n=d.length,step=Math.max(1,Math.round(buf.sampleRate/200));
+    let peak=0;for(let i=0;i<n;i+=7){const v=Math.abs(d[i]);if(v>peak)peak=v}
+    const th=Math.max(.004,peak*.03);
+    let a=0,b=n-1;
+    while(a<n&&Math.abs(d[a])<th)a+=1;
+    while(b>a&&Math.abs(d[b])<th)b-=1;
+    if(b>a)trims.set(url,[Math.max(0,a/buf.sampleRate-.03),Math.min(buf.duration,b/buf.sampleRate+.04)]);
+   }
+  }catch(e){}
+  return url;
+ }
+ const drop=u=>{trims.delete(u);URL.revokeObjectURL(u)};
  const clean=t=>String(t??'').normalize('NFC').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim();
  const usable=t=>!!t&&!!info&&t.length<=(info.max||600)&&/[\p{L}\p{N}]/u.test(t);
  const japanese=u=>u.lang?/^ja/i.test(u.lang):/[\u3040-\u30ff\u4e00-\u9fff]/.test(u.text||'');
@@ -3674,7 +3707,7 @@ CM_CLOUD_TTS_JS = r"""/* ちょこまな共通：読み上げをクラウドの�
    const hash=await sha256(info.voice+'\n'+text).catch(()=>null);
    if(hash&&info.base){
     const r=await fetch(info.base+hash+'.mp3').catch(()=>null);
-    if(r&&r.ok){const b=await r.blob();if(b.size>200){failures=0;return URL.createObjectURL(b)}}
+    if(r&&r.ok){const b=await r.blob();if(b.size>200){failures=0;return keep(b)}}
    }
    // 無料枠を使い切っている間・混み合っている間は、新しい音声を作りに行かない（待たせずに端末の音声で読む）。
    if(info.limited||Date.now()<postAt)return null;
@@ -3688,7 +3721,7 @@ CM_CLOUD_TTS_JS = r"""/* ちょこまな共通：読み上げをクラウドの�
    if(!r.ok){trouble(r.status);return null}
    const b=await r.blob();
    if(b.size<=200){trouble(0);return null}
-   failures=0;return URL.createObjectURL(b);
+   failures=0;return keep(b);
   }catch(e){trouble(0);return null}
  }
  function load(raw){
@@ -3698,7 +3731,7 @@ CM_CLOUD_TTS_JS = r"""/* ちょこまな共通：読み上げをクラウドの�
   if(p){clips.delete(text);clips.set(text,p);return p}
   p=download(text).then(url=>{if(!url)clips.delete(text);return url});
   clips.set(text,p);
-  if(clips.size>80){const [old,op]=clips.entries().next().value;clips.delete(old);op.then(u=>{if(u&&!(current&&current.url===u))URL.revokeObjectURL(u)})}
+  if(clips.size>80){const [old,op]=clips.entries().next().value;clips.delete(old);op.then(u=>{if(u&&!(current&&current.url===u))drop(u)})}
   return p;
  }
  api.prefetch=list=>{
@@ -3740,7 +3773,11 @@ CM_CLOUD_TTS_JS = r"""/* ちょこまな共通：読み上げをクラウドの�
   stopAudio();
   c.url=url;
   const rate=clamp(u.rate,.5,3);
+  // 声の出ている範囲だけを再生する。終わりには、区切りに合わせた短い間だけを残す（、は短く　。！？は少し長く）。
+  const trim=trims.get(url),g=api.trimGap,tail=/[。．.！!？?]\s*$/.test(text)?g.stop:/[、，,]\s*$/.test(text)?g.comma:g.other;
+  const from=trim?trim[0]:0,upto=trim?trim[1]+tail:Infinity;
   a.preload='auto';a.src=url;
+  if(from>0)try{a.currentTime=from}catch(e){}
   try{a.preservesPitch=true}catch(e){}
   a.defaultPlaybackRate=rate;a.playbackRate=rate;
   try{a.volume=clamp(u.volume,0,1)}catch(e){}
@@ -3752,9 +3789,11 @@ CM_CLOUD_TTS_JS = r"""/* ちょこまな共通：読み上げをクラウドの�
    fire(u,'start');
    c.timer=setInterval(()=>{
     if(current!==c||!(a.duration>0)||!Number.isFinite(a.duration))return;
-    const i=Math.min(text.length-1,Math.floor(text.length*a.currentTime/a.duration));
+    if(a.currentTime>=upto){a.onended();return}
+    const end=trim?trim[1]:a.duration;
+    const i=Math.max(0,Math.min(text.length-1,Math.floor(text.length*(a.currentTime-from)/Math.max(.05,end-from))));
     if(i>last){last=i;fire(u,'boundary',{charIndex:i,charLength:1,name:'word',elapsedTime:(performance.now()-c.at)/1000})}
-   },90);
+   },25);
   };
   a.onended=()=>{
    if(current!==c)return;
