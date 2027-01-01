@@ -841,6 +841,18 @@ button.primary rt,.rail rt{color:inherit}
 .rail svg{display:block;width:100%;height:74px}
 .rail b{font-size:1.2rem}
 .rail g.train{animation:arrive .75s ease-out}
+.scaleH{margin:8px 0 12px;padding:10px 12px 8px;background:#fff;border:1px solid var(--edge);border-radius:14px}
+.scaleH .bar{display:flex;gap:2px;height:18px;align-items:flex-end}
+.scaleH .bar i{flex:1;height:9px;border-radius:3px;opacity:.4}
+.scaleH .bar i.now{height:18px;opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 4px #e0912b}
+.scaleH .mark{position:relative;height:1.9em;margin-top:5px;font-size:.82rem;font-weight:800}
+.scaleH .mark span{position:absolute;top:0;white-space:nowrap}
+.scaleH .ends{display:flex;justify-content:space-between;font-size:.74rem;font-weight:700;opacity:.85}
+.scaleH .info{text-align:center;font-size:.92rem;font-weight:700;margin-top:2px}
+.rail .scaleH{background:transparent;border:0;padding:0;margin:6px 0 12px}
+.rail svg{width:min(100%,350px)}
+.rail .scaleH .bar i{opacity:.6}
+.rail .scaleH .bar i.now{opacity:1;box-shadow:0 0 0 2px #103e4b,0 0 0 4px #ffd486}
 @keyframes arrive{from{transform:translateX(-245px)}}
 @media(prefers-reduced-motion:reduce){.rail g.train{animation:none}}
 #menu-grid,.deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
@@ -1423,11 +1435,34 @@ function elH(tag,parent,cls="",label=""){
 function btnH(parent,label,fn,cls=""){
   const b=elH("button",parent,cls,label);b.type="button";b.onclick=()=>{wake();fn()};return b;
 }
+// 時代のものさし：昔〜今の15の時代をならべ、今の時代の位置・何年前か・何年続いたかを見せる。
+// 目もりは時代の順番（1時代＝1ます）。年数の長さは、文で伝える（縄文が長すぎて、同じ物差しに入らないため）。
+function eraAgoH(e){
+  const m=plain(e.start).match(/^(\d{3,4})年/);
+  if(!m)return e.start.replace(/(ごろ)?から.*$/,"");
+  const ago=new Date().getFullYear()-m[1];
+  return ago<15?ago+"{年前|ねんまえ}":"{約|やく}"+Math.round(ago/10)*10+"{年前|ねんまえ}";
+}
+function timelineH(parent,i){
+  const eras=D.eras,e=eras[i],box=elH("div",parent,"scaleH"),pos=(i+.5)/eras.length*100;
+  const last=i===eras.length-1,span=e.years>=10000?"{約|やく}"+Math.floor(e.years/10000)+"{万|まん}"+(e.years%10000||""):e.years>=100?"{約|やく}"+Math.round(e.years/10)*10:e.years;
+  box.setAttribute("role","img");box.setAttribute("aria-label",plain(e.name)+"時代は "+eras.length+"の時代のうち "+(i+1)+"番目");
+  const bar=elH("div",box,"bar");
+  eras.forEach((x,k)=>{const seg=elH("i",bar,k===i?"now":k<i?"past":"");seg.style.background=x.color||"#8aa";seg.title=plain(x.name)});
+  const mark=elH("div",box,"mark"),pin=elH("span",mark,"","▲ "+e.name);
+  pin.style.left=pos+"%";pin.style.transform="translateX(-"+Math.min(88,Math.max(12,pos))+"%)";
+  const ends=elH("div",box,"ends");elH("span",ends,"","◀ {昔|むかし}（{縄文|じょうもん}）");elH("span",ends,"","{今|いま}（{令和|れいわ}） ▶");
+  elH("div",box,"info",last?"{今|いま}の {時代|じだい}。"+eraAgoH(e)+"に {始|はじ}まった。":"{今|いま}から "+eraAgoH(e)+"に {始|はじ}まり、"+span+"{年|ねん} {続|つづ}いた。");
+  return box;
+}
 function railH(parent,title,sub,i=0){
   const box=elH("div",parent,"rail");
   elH("b",box,"",title);elH("small",box,"",sub);
-  const x=10+Math.min(14,i)*16;
+  // 電車は、ものさしの「今の時代」の真上に止める。
+  const x=121,pos=(Math.min(14,Math.max(0,i))+.5)/15*100;
   box.insertAdjacentHTML("beforeend",'<svg aria-hidden="true" viewBox="0 0 360 74"><circle cx="305" cy="23" r="17" fill="#ffd486"/><path d="M0 52L66 14L111 44L164 20L231 51L274 33L360 55V64H0Z" fill="#40737a"/><path d="M0 53Q78 29 176 51T360 40V65H0Z" fill="#689e91"/><path stroke="#e6d5b9" stroke-width="4" d="M0 63H360"/><path stroke="#fff0ca" stroke-width="3" stroke-dasharray="4 7" d="M0 68H360"/><g transform="translate('+x+',0)"><g class="train"><path fill="#fff6da" d="M0 56V30Q0 23 7 23H92Q103 23 113 40L117 49Q120 56 112 56Z"/><path stroke="#eb6746" stroke-width="5" d="M0 48H116"/><path stroke="#194858" stroke-width="9" stroke-dasharray="12 5" d="M6 35H104"/><path stroke="#163a48" stroke-width="3" d="M56 23V56"/><g fill="#162f3e"><circle cx="15" cy="57" r="5"/><circle cx="43" cy="57" r="5"/><circle cx="68" cy="57" r="5"/><circle cx="99" cy="57" r="5"/></g></g></g></svg>');
+  box.querySelector("svg").style.marginLeft="clamp(0px,calc("+pos+"% - 175px),calc(100% - 350px))";
+  if(i>=0&&i<D.eras.length)timelineH(box,i);
 }
 // 教材イラスト。写真と違い、クイズの出題元や採点IDには含めない。
 const artKeys=["kaizuka", "inasaku", "takayuka", "kenchi", "komesodo", "bushi", "yoritomo", "yoshimitsu", "nobunaga", "ieyasu", "sankin", "manyoshu", "kana", "genji", "terakoya", "internet", "ai", "toraijin", "kenzuishi", "kentoshi", "genko", "teppo", "kurofune", "kaika", "yamatai", "taika", "heijokyo", "heiankyo", "bakufu", "edobakufu", "ishin", "haihan", "kenpo", "yayoidoki", "suibokuga", "ukiyoe", "sannai", "yamato", "kenpo17", "taiho", "kizoku", "goon", "shikken", "shikimoku", "bakufu2", "ginkaku", "onin", "gekokujo", "kirisuto", "rakuichi", "katanagari", "sekigahara", "teikokukenpo", "nichiro", "democracy", "ww1", "shinsai", "senkyo", "taiheiyo", "genbaku", "seicho", "olympic", "shohizei", "hanshin", "higashi", "ondanka", "hajimari", "corona", "tokyo2020", "hideyoshi", "inou", "ryoma", "shomu", "hokusaiArt", "noguchi", "light", "mail", "vehicle", "stove", "showscene", "reiwascene", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7", "water"];
@@ -2220,6 +2255,7 @@ function storyPage(i,j,visiting=false){
   elH("strong",tag,"",(j+1)+" / 3　"+part.title);
   if(j)btnH(tag,"‹ {前|まえ}へ",()=>storyPage(i,j-1,true));
   const intro=elH("span",tag,"readH");intro.hidden=true;speakable(intro,eraName(i)+"。"+part.title+"。");
+  timelineH(root,i);
   const layout=elH("div",root,"storySpread"),art=elH("div",layout),body=elH("div",layout);
   pictureH(art,card);
   const lead=sayH(body,part.story,false,"sceneText");
