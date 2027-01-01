@@ -927,6 +927,18 @@ button.primary rt,.rail rt{color:inherit}
 @media(prefers-reduced-motion:reduce){.consist button.coach{animation:none}}
 @media(max-width:550px){#exp-body .cars{gap:6px}.consist{gap:6px;padding:0 2px}.consist .engine{flex-basis:13%}.coach i{width:8px;left:-8px}#exp-body .pair .side figcaption{font-size:.8rem}.audio label{min-height:30px}}
 
+#mainTrip .tripGoal{font-size:1.15rem;font-weight:800}
+.tripTask{font-size:.95rem;line-height:1.85;margin:6px 0}
+#mainTrip .reviewTrip{display:block;margin:10px auto 0}
+#exp-body .cars button.coach,.consist button.coach{
+ background:linear-gradient(#d0dddf 0 6px,#fffdf4 6px calc(100% - 19px),var(--paint) calc(100% - 19px) calc(100% - 9px),#d1dcdd calc(100% - 9px));
+ padding:8px 4px 24px;min-height:98px}
+#exp-body .cars button.coach .coachLabel{display:block;width:100%;text-align:center;line-height:1.85;word-break:normal;overflow-wrap:anywhere}
+#exp-body .cars button.coach:before{flex:none;margin-bottom:6px}
+#exp-body .cars article{min-width:0}
+#exp-body .cars .photo img{height:clamp(105px,18vw,195px)}
+#exp-body .cars .coach ruby,.consist .coach ruby{display:ruby;white-space:nowrap}
+@media(max-width:500px){#exp-body .cars button.coach .coachLabel{font-size:clamp(12px,3.4vw,16px)}.consist .coach small{font-size:11px}}
 </style>
 </head>
 <body>
@@ -1381,6 +1393,25 @@ function bookSceneH(parent,part){
   if(!hit)elH("small",parent,"",eraH(part.item.era)+"の{参考図|さんこうず}");
   pictureH(parent,hit||atlas["era_"+part.item.era]);
 }
+const tripGoalsH=[
+ "{昔|むかし}の {人|ひと}は、どうやって {遠|とお}くへ {行|い}ったのかな？",
+ "お{米|こめ}を {作|つく}り、{蓄|たくわ}えると、{暮|く}らしは どう {変|か}わったかな？",
+ "{武士|ぶし}は どうやって {力|ちから}を {持|も}ち、{国|くに}を まとめたのかな？",
+ "{何|なん}のために {建|た}てたのかな？ {形|かたち}と {使|つか}い{道|みち}を {比|くら}べよう。",
+ "{言葉|ことば}を {書|か}いたり {伝|つた}えたりする {方法|ほうほう}は どう {変|か}わったかな？",
+ "{海|うみ}の {向|む}こうから、{何|なに}が {日本|にほん}に {伝|つた}わったのかな？",
+ "{誰|だれ}が どこで {国|くに}を まとめてきたのかな？",
+ "{昔|むかし}の {人|ひと}は、どんな {器|うつわ}や {絵|え}を {作|つく}ったのかな？"
+];
+const tripTaskH="{旅|たび}で {見|み}た 3{枚|まい}の カードを、{古|ふる}い {時代|じだい}から {順|じゅん}に {押|お}して、{列車|れっしゃ}を つなごう。";
+const tripActionH="3{枚|まい}を {古|ふる}い{順|じゅん}に {並|なら}べる";
+const coachNamesH={
+ edo_nihonbashi:"{日本橋|にほんばし}と{東海道|とうかいどう}",edo_nami:"{北斎|ほくさい}の{波|なみ}の{絵|え}",
+ kamakura_genko:"{元寇|げんこう}の{絵|え}",nara_daibutsuden:"{東大寺|とうだいじ}の{大仏殿|だいぶつでん}",
+ yayoi_mura:"{登呂遺跡|とろいせき}",edo_dejima:"{出島|でじま}",kofun_uma:"{馬|うま}の{埴輪|はにわ}",
+ jomon_house:"{竪穴住居|たてあなじゅうきょ}",asuka_horyuji:"{法隆寺|ほうりゅうじ}の{五重塔|ごじゅうのとう}"
+};
+const coachNameH=c=>coachNamesH[c.key]||c.name;
 function mainTripH(head,target){
   const i=routesH.findIndex((_,i)=>!bag.completed?.[i]);
   const hasTask=assignedLevel()&&target&&target.index>=0;
@@ -1395,12 +1426,15 @@ function mainTripH(head,target){
     btnH(head,"{旅|たび}を もう{一周|いっしゅう}",()=>{bag.completed={};bag.routes={};keepH();drawMenu()});return;
   }
   const a=routeCards(i),j=a.findIndex(c=>!bag.routes[i]?.includes(c.key));
-  const pos=j<0?a.length-1:j;
-  railH(head,"{今日|きょう}の{旅|たび}　"+routesH[i][1],"{第|だい} "+(i+1)+" / 8 コース　"+eraH(a[pos].era)+" ・ "+a[pos].name,positionH(a[pos]));
-  const progress=elH("progress",head);progress.max=a.length+1;progress.value=a.filter(c=>bag.routes[i]?.includes(c.key)).length;
-  elH("p",head,"","{絵|え}で{学|まな}ぶ　→　{列車|れっしゃ}を{連結|れんけつ}　→　{次|つぎ}の{旅|たび}");
+  const seen=a.filter(c=>bag.routes[i]?.includes(c.key)).length;
+  const stage=j<0?"{旅|たび}の {振|ふ}り{返|かえ}り":j?"{続|つづ}きから":"{絵|え}で {学|まな}ぼう";
+  railH(head,"{今日|きょう}の{旅|たび}　"+routesH[i][1],"{第|だい} "+(i+1)+" コース / 8　"+stage,j<0?14:positionH(a[j]));
+  const progress=elH("progress",head);progress.max=a.length+1;progress.value=seen;
+  elH("p",head,"tripGoal",tripGoalsH[i]);
+  elH("p",head,"tripTask",j<0?tripTaskH:eraH(a[j].era)+" ・ "+coachNameH(a[j])+"　"+(j+1)+" / "+a.length);
   const resume=()=>j<0?endTripH(i):travelH(i,j);
-  btnH(head,j<0?"▶ {連結|れんけつ}に {挑戦|ちょうせん}":j?"▶ {続|つづ}きから　"+(j+1)+" / "+a.length:"▶ {出発|しゅっぱつ}する",resume,"primary");
+  btnH(head,j<0?"▶ "+tripActionH:j?"▶ {旅|たび}を {続|つづ}ける":"▶ {出発|しゅっぱつ}する",resume,"primary");
+  if(j<0)btnH(head,"↶ "+routesH[i][1]+"の {旅|たび}を {初|はじ}めから {見直|みなお}す",()=>travelH(i,0),"reviewTrip");
 }
 function endTripH(i){
   const a=routeCards(i);
@@ -1415,7 +1449,7 @@ function endTripH(i){
       const j=routeCards(next).findIndex(c=>!bag.routes[next]?.includes(c.key));
       if(j<0)endTripH(next);else travelH(next,j);
     },"primary");
-  });
+  },i);
 }
 function engineH(track){
   const cab=elH("div",track,"engine");
@@ -1429,7 +1463,8 @@ function coupleH(track,c,b){
   if(!b){b=btnH(track,"",()=>{});decorateH(b,c)}
   b.disabled=true;b.innerHTML="";b.replaceChildren();
   elH("b",b,"",byEra(c.era).name);
-  if(c.kind!=="era")elH("small",b,"",c.name);
+  if(c.kind!=="era")elH("small",b,"",coachNameH(c));
+  b.setAttribute("aria-label",plain(eraH(c.era)+(c.kind==="era"?"":" "+coachNameH(c))));
   elH("i",b);track.append(b);
 }
 
@@ -1498,21 +1533,26 @@ function routesMenu(){
 }
 function travelH(i,j){
   const a=routeCards(i),c=a[j],route=routesH[i],root=panelH(route[1],routesMenu);
+  elH("p",root,"tripTask",tripGoalsH[i]);
   const seen=bag.routes[i] ||= [];if(!seen.includes(c.key))seen.push(c.key);
-  noteH(c);railH(root,eraH(c.era),(j+1)+" / "+a.length+"　"+c.name,positionH(c));
+  noteH(c);railH(root,eraH(c.era),(j+1)+" / "+a.length+"　"+coachNameH(c),positionH(c));
   const row=elH("div",root,"rowH");
   a.forEach((v,k)=>btnH(row,(seen.includes(v.key)?"✓ ":"")+(k+1),()=>travelH(i,k),j===k?"chosen":""));
   pictureH(root,c);
   const heading=root.querySelector(".rail b");
   heading.classList.add("readH");
   speakable(heading,eraH(c.era));
-  const description=sayH(root,(!c.pic?c.name+"。":"")+c.line,false);
+  const description=sayH(root,(!c.pic?c.name+"。":coachNamesH[c.key]?coachNameH(c)+"。":"")+c.line,false);
   autoSpeak([heading,description]);
   if(j===a.length-1){
     sayH(root,route[3],false,"reply");
-    btnH(root,"この {旅|たび}で {並|なら}べ{替|か}え",()=>endTripH(i),"primary");
+    const missing=a.findIndex(x=>!seen.includes(x.key));
+    if(missing<0){
+      elH("p",root,"tripTask",tripTaskH);
+      btnH(root,tripActionH,()=>endTripH(i),"primary");
+    }else btnH(root,"{残|のこ}りの {駅|えき}へ ▶ "+coachNameH(a[missing]),()=>travelH(i,missing),"primary");
 
-  }else btnH(root,"{次|つぎ}へ ▶ "+a[j+1].name,()=>travelH(i,j+1),"primary");
+  }else btnH(root,"{次|つぎ}へ ▶ "+coachNameH(a[j+1]),()=>travelH(i,j+1),"primary");
   const links=elH("div",root,"rowH");
   btnH(links,"この {駅|えき}へ",()=>openStation(positionH(c)));
   btnH(links,"カードを {見|み}る",()=>detailH(c,()=>travelH(i,j)));
@@ -1663,15 +1703,17 @@ function differentH(pool,n){
   const m=new Map();for(const c of shuffle(pool))if(!m.has(c.era))m.set(c.era,c);
   return [...m.values()].slice(0,n);
 }
-function orderH(pool,two,back,complete=null){
-  const root=panelH(two?"どっちが {昔|むかし}？":"{連結|れんけつ}",back);
+function orderH(pool,two,back,complete=null,topic=null){
+  const title=topic===null?(two?"どっちが {昔|むかし}？":"{連結|れんけつ}"):routesH[topic][1]+"の {振|ふ}り{返|かえ}り";
+  const root=panelH(title,back);
   const a=differentH(pool,two?2:3).sort((a,b)=>positionH(a)-positionH(b));
-  sayH(root,two?"{古|ふる}い {時代|じだい}の ほうを {押|お}そう。":"カードの {時代|じだい}が {古|ふる}い {順|じゅん}に {押|お}して、{列車|れっしゃ}を つなごう。");
+  if(topic!==null)sayH(root,tripGoalsH[topic]+" "+tripTaskH);
+  else sayH(root,two?"{古|ふる}い {時代|じだい}の ほうを {押|お}そう。":"カードの {時代|じだい}が {古|ふる}い {順|じゅん}に {押|お}して、{列車|れっしゃ}を つなごう。");
   const track=elH("div",root,"consist"),grid=elH("div",root,"deck cars"),fb=elH("div",root);engineH(track);
   let step=0,errors=0,missed=false;
   for(const c of shuffle(a)){
     const entry=elH("article",grid);
-    const b=btnH(entry,c.pic?"{選|えら}ぶ":c.name,()=>{
+    const b=btnH(entry,"",()=>{
       fb.replaceChildren();
       if(c!==a[step]){
         if(!missed){errors++;missed=true;noteH(a[step],false,"order")}
@@ -1682,16 +1724,18 @@ function orderH(pool,two,back,complete=null){
       missed=false;step++;
       if(two||step===a.length){
         grid.remove();if(two)coupleH(track,a[1]);
-        sayH(fb,a.map(x=>eraH(x.era)+(x.kind==="era"?"":"の "+x.name)).join("、{次|つぎ}は ")+"。",true,"reply");
+        sayH(fb,a.map(x=>eraH(x.era)+(x.kind==="era"?"":"の "+coachNameH(x))).join("、{次|つぎ}は ")+"。",true,"reply");
         const summary=elH("div",root,"deck cars");
-        a.forEach(x=>{const cell=elH("article",summary);pictureH(cell,x);elH("small",cell,"",x.name)});
+        a.forEach(x=>{const cell=elH("article",summary);pictureH(cell,x);elH("small",cell,"",coachNameH(x))});
+        if(topic!==null)sayH(root,routesH[topic][3],false,"reply");
         if(complete)complete(root);
-        finishH(root,()=>orderH(pool,two,back,complete),back,step-errors,step);
+        finishH(root,()=>orderH(pool,two,back,complete,topic),back,step-errors,step);
       }else sayH(fb,eraH(c.era)+"。{次|つぎ}は？",true,"reply");
     });
     decorateH(b,c);
+    elH("b",b,"coachLabel",coachNameH(c));
     const fig=pictureH(entry,c,()=>b.click());entry.prepend(fig);
-    b.setAttribute("aria-label",plain(c.name));
+    b.setAttribute("aria-label",plain(coachNameH(c)));
   }
 }
 function intruderH(fixed,back){
