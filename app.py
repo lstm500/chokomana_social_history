@@ -2386,7 +2386,10 @@ def main():
     st.set_page_config(page_title="ちょこまな｜しゃかい・れきし", page_icon="🚉", layout="wide",
                        initial_sidebar_state="collapsed")
     st.markdown("<style>.block-container{max-width:1050px;padding:1.2rem .7rem}"
-                "header[data-testid='stHeader']{background:transparent}</style>", unsafe_allow_html=True)
+                "header[data-testid='stHeader']{background:transparent}"
+                # 透明なヘッダーが上のボタンに重なって押せなくなるので、ヘッダーは押す対象から外す（中のボタンだけ残す）。
+                "header[data-testid='stHeader'],header[data-testid='stHeader'] div{pointer-events:none}"
+                "header[data-testid='stHeader'] button,header[data-testid='stHeader'] a{pointer-events:auto}</style>", unsafe_allow_html=True)
     state = st.session_state.setdefault("history", {})
     ticket = st.query_params.get("cm_launch")
     if ticket and re.fullmatch(r"[A-Za-z0-9_-]{20,128}", ticket):
