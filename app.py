@@ -981,6 +981,21 @@ button.primary rt,.rail rt{color:inherit}
  .sceneText,.sceneQuestion{padding:5px 0}
 }
 
+
+.chooseTitle{font-size:1.25rem;margin:0 0 14px;line-height:1.85}
+.entryGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.entryGrid button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:18px 5px 14px;gap:6px;border-radius:16px;background:#e6f5ef;border:1px solid #163a411e;color:#163a41}
+.entryGrid button:nth-child(2){background:#fff1d6}
+.entryGrid button:nth-child(3){background:#e6f0ff}
+.entryGrid button:nth-child(4){background:#f2eafa}
+.entryGrid button:focus-visible,.entryGrid button:hover{outline:2px solid #137670}
+.entryGrid .entryIcon{font-size:2rem;line-height:1.25}
+.entryGrid b{font-size:1.18rem;line-height:1.95}
+.entryGrid small{font-size:.85rem;font-weight:500;line-height:1.9}
+.courseMap button{display:block;line-height:1.95;padding:12px}
+.courseMap b{font-size:1.15rem}
+.courseMap .mapStatus{display:block;color:#06645e}
+@media(max-width:760px){.entryGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.entryGrid button{padding:12px 3px;gap:4px}.entryGrid small{font-size:.76rem}.entryGrid b{font-size:1rem}}
 </style>
 </head>
 <body>
@@ -998,7 +1013,7 @@ button.primary rt,.rail rt{color:inherit}
 <section id="v-exp" hidden><div id="exp-body"></div></section>
 <section id="v-menu">
   <div id="mainTrip"></div>
-  <details id="freeH"><summary>{自由|じゆう}に{遊|あそ}ぶ・{学|まな}ぶ</summary><div class="menu-grid" id="menu-grid"></div></details>
+  <details id="freeH"><summary>{他|ほか}の {学|まな}び{方|かた}・{復習|ふくしゅう}</summary><div class="menu-grid" id="menu-grid"></div></details>
   <details class="parents">
     <summary>おうちの人へ</summary><p id="course-report" class="note"></p>
     <p class="note">通史は15時代、各3場面です。各時代の最後に初級5問を解き、間違えた問題だけを解き直します。場面の進度と解き直しはこの端末に保存します。章末の初回採点は従来のチャレンジと同じ方法で記録します。</p><p id="trip-report" class="note"></p>
@@ -2127,11 +2142,6 @@ function courseState(){
 function chapter(i){
   return courseState().chapters[i] ||= {step:0,answers:[],errors:[],attempts:0};
 }
-function nextChapter(){
-  const state=courseState(),i=state.last;
-  if(state.chapters[i]&&!state.chapters[i].done)return i;
-  return historyCourse.findIndex((_,k)=>!state.chapters[k]?.done);
-}
 function eraName(i){return eraH(D.eras[i].id)}
 function courseDue(){
   const records=courseState().review;
@@ -2146,37 +2156,21 @@ function trackRecall(id,ok){
 }
 function courseHome(head,target){
   const state=courseState(),done=Object.values(state.chapters).filter(c=>c.done).length;
-  const i=nextChapter(),due=courseDue(),hasTask=assignedLevel()&&target&&target.index>=0;
-  const box=elH("div",head,"courseHead");
-  elH("strong",box,"","{日本|にほん}の{歴史|れきし}　"+done+" / 15 {時代|じだい}");
-  btnH(box,"{年表|ねんぴょう}を {見|み}る",courseMap);
-  const meter=elH("progress",head);meter.max=historyCourse.length*4;meter.value=Object.values(state.chapters).reduce((n,c)=>n+(c.done?4:Math.min(3,c.step)),0);
-  if(i>=0){
-    const unit=historyCourse[i],r=state.chapters[i]||{step:0,errors:[]};
-    const hero=elH("div",head,"courseHero");
-    const block=elH("div",hero,"courseTitle");
-    elH("small",block,"","{第|だい} "+(i+1)+" {章|しょう}　"+D.eras[i].start);
-    elH("h2",block,"",eraName(i));
-    elH("strong",block,"",unit.title);
-    pictureH(hero,atlas[unit.parts[Math.min(2,r.step)].keys[0]]);
-    const ask=sayH(head,unit.ask,false,"courseAsk");
-    const brief=elH("div",head,"courseSteps");
-    [...unit.parts.map(x=>x.title),"{確|たし}かめ 5{問|もん}"].forEach((t,j)=>{
-      elH("span",brief,j<r.step?"past":j===r.step?"present":"",(j<r.step?"✓ ":j+1+"　")+t);
-    });
-    const resume=()=>goChapter(i);
-    const label=r.errors.length?"{間違|まちが}えた {問題|もんだい}を {解|と}き{直|なお}す":r.step===3?"5{問|もん}で {確|たし}かめる":r.step?"{続|つづ}きから　"+unit.parts[r.step].title:eraName(i)+"を {始|はじ}める";
-    btnH(head,"▶ "+label,resume,"primary");
-    const tools=elH("div",head,"rowH");
-    btnH(tools,"🔊 {読|よ}む",()=>{const n=elH("span",tools);n.hidden=true;speakable(n,eraName(i)+"。");speakEl([n,ask],()=>n.remove())});
-    if(r.step)btnH(tools,"{最初|さいしょ}から {見直|みなお}す",()=>storyPage(i,0,true));
-  }else{
-    elH("h2",head,"","{縄文|じょうもん}から {令和|れいわ}まで {全章|ぜんしょう}を {学習|がくしゅう}したよ！");
-    btnH(head,"{時代|じだい}を {比|くら}べて {復習|ふくしゅう}",()=>orderH(kindH("era"),false,courseMap),"primary");
-    btnH(head,"{級別|きゅうべつ}チャレンジ",challengeH);
+  elH("h2",head,"chooseTitle","どこから {学|まな}ぶ？");
+  const choices=elH("div",head,"entryGrid");
+  function entry(icon,title,sub,fn){
+    const button=btnH(choices,"",fn);
+    elH("span",button,"entryIcon",icon).setAttribute("aria-hidden","true");
+    elH("b",button,"",title);
+    elH("small",button,"",sub);
   }
-  if(due.length)btnH(head,"↻ {今日|きょう}の {復習|ふくしゅう}　"+Math.min(3,due.length)+" {問|もん}",()=>recallScreen(due.slice(0,3),null),"reviewTrip");
-  if(hasTask)btnH(head,"{今日|きょう}の {課題|かだい}　"+eraName(target.index)+"・"+levelTextH(levelMenu(target.level).level_label),()=>openStation(target.index),"reviewTrip");
+  entry("📜","{時代|じだい}から","{年表|ねんぴょう}から {選|えら}ぶ",courseMap);
+  entry("🧭","テーマから","{暮|く}らしの {変化|へんか}を {追|お}う",routesMenu);
+  entry("👤","{人物|じんぶつ}から","どんな {人|ひと}が いたかな？",()=>albumH("person",0));
+  entry("🎮","ゲームから","{遊|あそ}びながら {覚|おぼ}える",gamesH);
+  const due=courseDue(), grid=$("menu-grid");
+  if(due.length)btnH(grid,"↻ {復習|ふくしゅう}　"+Math.min(3,due.length)+" {問|もん}",()=>recallScreen(due.slice(0,3),null));
+  if(assignedLevel()&&target&&target.index>=0)btnH(grid,"{課題|かだい}を {見|み}る",()=>openStation(target.index));
   const known=new Set(Object.keys(state.review).map(id=>cardForH(id)?.key));
   const old=dueH().filter(c=>!known.has(c.key));
   if(old.length)btnH($("menu-grid"),"↻ {図鑑|ずかん}の {復習|ふくしゅう}",()=>reviewH(old.slice(0,3)),"today");
@@ -2185,13 +2179,19 @@ function courseHome(head,target){
 }
 function courseMap(){
   const root=panelH("{日本史|にほんし}の {年表|ねんぴょう}",()=>show("menu"));
+  const records=courseState().chapters;
+  const done=Object.values(records).filter(r=>r.done).length;
+  elH("p",root,"","{好|す}きな {時代|じだい}を {選|えら}ぼう。　✓ "+done+" / "+historyCourse.length);
   const list=elH("div",root,"courseMap");
   historyCourse.forEach((u,i)=>{
-    const r=courseState().chapters[i],b=btnH(list,"",()=>goChapter(i));
+    const r=records[i],b=btnH(list,"",()=>goChapter(i));
     b.style.setProperty("--edgeEra",D.eras[i].color);
-    elH("small",b,"",D.eras[i].start+"　"+(r?.done?"✓ "+r.score+"/5":r?.step?"{途中|とちゅう}":""));
-    elH("b",b,"",eraName(i)+"　"+u.title);
+    elH("b",b,"",eraName(i));
+    elH("small",b,"",D.eras[i].start);
+    elH("span",b,"",u.ask);
+    if(r)elH("strong",b,"mapStatus",r.done?"✓ "+r.score+"/5　{見直|みなお}す":r.errors.length?"{解|と}き{直|なお}す":r.step===3?"{確認|かくにん} 5{問|もん}":"{続|つづ}きから　"+u.parts[r.step].title);
   });
+  if(done===historyCourse.length)btnH(root,"{時代|じだい}を {比|くら}べて {復習|ふくしゅう}",()=>orderH(kindH("era"),false,courseMap));
 }
 function goChapter(i){
   const r=chapter(i);
@@ -2203,7 +2203,7 @@ function goChapter(i){
 }
 function storyPage(i,j,visiting=false){
   const u=historyCourse[i],part=u.parts[j],r=chapter(i),card=atlas[part.keys[0]];
-  const root=panelH(eraName(i),()=>show("menu"));
+  const root=panelH(eraName(i),courseMap);
   const tag=elH("div",root,"lessonTag");
   elH("strong",tag,"",(j+1)+" / 3　"+part.title);
   if(j)btnH(tag,"‹ {前|まえ}へ",()=>storyPage(i,j-1,true));
@@ -2356,15 +2356,15 @@ function drawMenu(){
     const b=btnH(grid,"",fn,cls);elH("span",b,"icon",icon);
     const s=elH("span",b);elH("b",s,"",title);elH("small",s,"",sub);
   }
-  item("🧭","テーマ{別|べつ}の {旅|たび}","{乗|の}り{物|もの}・お{米|こめ}など",routesMenu);
+
   item("🔍","{謎|なぞ}を {解|と}く","{試|ため}して {確|たし}かめる",mysteries);
   item("🏘️","{町|まち}を {歩|ある}く","{江戸|えど}と {今|いま}を {比|くら}べる",townH);
-  item("🎮","ミニゲーム","つなぐ・{探|さが}す・{並|なら}べる",gamesH);
+
   item("🎴","カード{図鑑|ずかん}","{集|あつ}めた カードを {見|み}る",()=>albumH("all",0));
   item("🚉","{時代|じだい}の {駅|えき}","{路線図|ろせんず}から {選|えら}ぶ",()=>show("line"));
-  item("🏅","チャレンジ",target&&target.index>=0?"{次|つぎ}は "+D.eras[target.index].name+"・"+levelTextH(levelMenu(target.level).level_label):"{駅|えき}を {選|えら}んで クイズ",challengeH,"today");
+  item("🏅","チャレンジ","{時代|じだい}を {選|えら}んで クイズ",challengeH);
   const n=Object.values(bag.found);
-  $("trip-report").textContent="この端末の探究記録　発見 "+n.length+"枚 ／ 正解経験 "+n.filter(r=>r.skills.length).length+"枚 ／ 24時間以上あけて再正解 "+n.filter(r=>r.wins>=2).length+"枚 ／ ゲーム完走 "+bag.games+"回。探究とゲームは端末保存。メダル・学習時間の連携はチャレンジのみ。";
+  $("trip-report").textContent="この端末の探究記録　発見 "+n.length+"枚 ／ 正解経験 "+n.filter(r=>r.skills.length).length+"枚 ／ 24時間以上あけて再正解 "+n.filter(r=>r.wins>=2).length+"枚 ／ ゲーム完走 "+bag.games+"回。探究とゲームは端末保存。章末の5問とチャレンジでメダル・学習時間を連携。";
 }
 function panelH(title,back){
   show("exp");$("title").innerHTML=ruby(title);
@@ -2382,8 +2382,7 @@ function tileH(parent,title,sub,fn,color){
   const b=btnH(parent,"",fn);elH("b",b,"",title);elH("small",b,"",sub);if(color)b.style.setProperty("--stripe",color);return b;
 }
 function challengeH(){
-  const root=panelH("チャレンジ"), target=nextTarget();
-  if(target&&target.index>=0)btnH(root,"▶ "+D.eras[target.index].name+"・"+levelTextH(levelMenu(target.level).level_label),()=>openStation(target.index),"primary");
+  const root=panelH("チャレンジ",()=>show("menu"));
   sayH(root,"{好|す}きな {駅|えき}を {選|えら}ぼう。{他|ほか}の {時代|じだい}も {混|ま}ざるよ。",false);
   const list=elH("div",root,"deck");
   D.eras.forEach((e,i)=>tileH(list,e.name,badges(e.id)||"クイズへ",()=>openStation(i),e.color));
@@ -2400,7 +2399,7 @@ const routesH=[
 ];
 function routeCards(i){return routesH[i][2].split(" ").map(k=>atlas[k]).filter(Boolean)}
 function routesMenu(){
-  const root=panelH("テーマの {旅|たび}");
+  const root=panelH("テーマの {旅|たび}",()=>show("menu"));
   btnH(root,"🚉 {時代|じだい}の {路線図|ろせんず}",()=>show("line"));
   const list=elH("div",root,"deck");
   routesH.forEach(([icon,name],i)=>{
@@ -2522,7 +2521,7 @@ function townStop(name,list,i){
   },"primary");
 }
 function albumH(filter=shelf,page=pageNo){
-  shelf=filter;const root=panelH("カード{図鑑|ずかん}"),row=elH("div",root,"rowH");
+  shelf=filter;const root=panelH("カード{図鑑|ずかん}",()=>show("menu")),row=elH("div",root,"rowH");
   const types={all:"{全部|ぜんぶ}",found:"{発見|はっけん}",new:"まだ",person:"{人|ひと}",word:"{言葉|ことば}",photo:"{写真|しゃしん}",era:"{時代|じだい}"};
   for(const [k,name] of Object.entries(types))btnH(row,name,()=>albumH(k,0),k===filter?"chosen":"");
   const list=allH().filter(c=>filter==="all"||filter===c.kind||(filter==="found"&&bag.found[c.key])||(filter==="new"&&!bag.found[c.key])).sort((a,b)=>positionH(a)-positionH(b));
@@ -2553,7 +2552,7 @@ function detailH(c,back){
 // ミニゲーム。訂正後の正解で最初の結果を上書きしない。
 const kindH=k=>allH().filter(c=>c.kind===k);
 function gamesH(){
-  const root=panelH("ミニゲーム"),grid=elH("div",root,"deck");
+  const root=panelH("ミニゲーム",()=>show("menu")),grid=elH("div",root,"deck");
   const modes=[
     ["🚃 {時代|じだい}の {連結|れんけつ}","{古|ふる}い {駅|えき}から つなごう",()=>orderH(kindH("era"),false,gamesH)],
     ["🖼️ {写真|しゃしん}の {旅|たび}","{時代|じだい}の {順|じゅん}に {並|なら}べよう",()=>orderH(kindH("photo"),false,gamesH)],
