@@ -427,7 +427,13 @@ def book_level_ids(era, level, book_index):
 
 
 def explore_question_ids(era, level, book_index):
-    return set(base_question_ids(era)) | set(book_level_ids(era, level, book_index))
+    # 駅名がヒントになりすぎないよう、前後2駅の写真・説明も比較対象にする。
+    ids = set(base_question_ids(era)) | set(book_level_ids(era, level, book_index))
+    i = ERA_INDEX[era]
+    for other in ERA_IDS[max(0, i-2):i+3]:
+        ids.add("history.eras.desc." + other)
+        ids.update("history.photo." + key for key in PHOTO_IDS if PHOTOS[key]["era"] == other)
+    return ids
 
 
 # 時代ごとの本の問題の数（★・全部）。画面が、本を読みこむ前に級のボタンを出すために使う。
@@ -618,7 +624,7 @@ def build_records(raw, profile, book_index, assignment=None, now=None):
             raise ValueError("invalid time")
         occurrence = str(uuid5(attempt, ident))
         add(shown, "item_presented", dict(presentation_kind="first", parent_occurrence_id=None, order=index + 1,
-            answer_exposed_before=bool(era) and ident in book_index, choice_order=options), ident, occurrence)
+            answer_exposed_before=bool(era) and ident in book_index and raw.get("cold") is not True, choice_order=options), ident, occurrence)
         previous = shown
         choice = item.get("choice")
         if choice is None:
@@ -825,6 +831,57 @@ footer{margin-top:14px;padding-top:6px;border-top:1px solid var(--edge);font-siz
  .choices button{min-height:54px}
  .pair{gap:5px}
 }
+
+:root{--ink:#193a44;--muted:#526976;--paper:#f4f7f4;--panel:white;--edge:#cededb;--accent:#075f62}
+body{max-width:1000px;margin:auto}
+button{box-shadow:0 2px 0 #183e4512}
+button.primary rt,.rail rt{color:inherit}
+.rail{background:#103e4b;color:white;border-radius:18px;padding:14px 18px 0;margin:8px 0 14px;overflow:hidden}
+.rail small,.deck small{display:block;font-size:.78rem;font-weight:500}
+.rail svg{display:block;width:100%;height:74px}
+.rail b{font-size:1.2rem}
+.rail g.train{animation:arrive .75s ease-out}
+@keyframes arrive{from{transform:translateX(-245px)}}
+@media(prefers-reduced-motion:reduce){.rail g.train{animation:none}}
+#menu-grid,.deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+#menu-grid button{flex-wrap:wrap;align-content:center;gap:6px 10px;min-height:94px}
+#menu-grid .icon{background:#dcf2ea;border-radius:50%}
+#menu-grid button:nth-child(3n+2) .icon{background:#ffebc8}
+#menu-grid button:nth-child(3n) .icon{background:#e1ebfc}
+#menu-grid .today{grid-column:1/-1;background:#fff4cd;min-height:58px}
+#menu-grid small{margin-top:4px}
+.rowH{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.rowH strong{flex:1}
+.deck button{min-width:0;text-align:left;padding:13px;overflow-wrap:anywhere;border-top:4px solid var(--stripe,#409893)}
+.deck small{color:#43606a;margin-top:5px}
+.deck button.chosen,.rowH button.chosen{background:#d7f2e7;border-color:#138579}
+#exp-body .lead,.story{padding:13px;background:white;border:1px solid var(--edge);border-radius:15px;margin:10px 0;font-size:1.05rem}
+#exp-body figure{max-width:450px;margin:8px auto}
+#exp-body .photo img{height:clamp(130px,28vh,255px);object-fit:contain}
+#exp-body .deck .photo img{height:115px}
+#exp-body .deck figure{margin:2px}
+#exp-body .deck .credit{font-size:.64rem}
+#exp-body .deck article{min-width:0}
+#exp-body article button{width:100%}
+#exp-body .reply{background:#dbf3e8;padding:13px;border-radius:14px;margin:10px 0}
+#exp-body .retryH{background:#ffedcf}
+#exp-body .primary{width:100%;margin:5px 0}
+.trackH{display:flex;gap:4px;align-items:center;margin:12px 0;flex-wrap:wrap}
+.trackH span{padding:6px 9px;border-radius:9px;background:#dcebe9;border-bottom:4px solid #8aa9aa}
+.trackH .onH{background:#ffd988;border-color:#b97c22}
+#townH{background:linear-gradient(#c7e9f3,#fdf2d7 27%,#c1dfb9 28%,#accda1 72%,#9bcfdf 73%);padding:14px;border-radius:18px}
+#townH button{text-align:center;background:#fffaf0;box-shadow:0 5px #987557;border:0}
+#townH button:nth-child(odd){transform:translateY(-5px)}
+#townH b{display:block;font-size:2rem}
+#exp-body progress{accent-color:#108475;width:100%}
+@media(max-width:540px){#menu-grid button{display:block;padding:9px}#menu-grid .icon{width:36px;height:36px;margin-bottom:5px}#menu-grid b{font-size:.94rem}.deck button{padding:9px}.rail{padding:12px 12px 0}.rowH button{padding:6px 9px}}
+
+#exp-body .half{cursor:crosshair;touch-action:manipulation}
+#exp-body .half:focus-visible{outline:4px solid #075f62;outline-offset:-4px}
+.pinH,.markH{display:block;position:absolute;border:3px solid white;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.pinH{width:15px;height:15px;background:#1679c1;box-shadow:0 1px 4px #152f58}
+.markH{width:22%;aspect-ratio:1;border-color:#fc8832;box-shadow:0 0 0 2px white,inset 0 0 0 1px white}
+
 </style>
 </head>
 <body>
@@ -838,12 +895,13 @@ footer{margin-top:14px;padding-top:6px;border-top:1px solid var(--edge);font-siz
 </header>
 <div class="sync"><span id="connection" role="status"></span><button id="retry" type="button" hidden>もう一度つなぐ</button></div>
 
+<button type="button" id="homeH" hidden>⌂ ホーム</button>
+<section id="v-exp" hidden><div id="exp-body"></div></section>
 <section id="v-menu">
-  <h2>{時代|じだい}たんけん</h2>
-  <p class="note">{時代|じだい}を 1つ えらんで、カードを {見|み}てから クイズに {答|こた}えるよ。</p>
+  <div id="rail-head"></div>
   <div class="menu-grid" id="menu-grid"></div>
   <details class="parents">
-    <summary>おうちの人へ</summary>
+    <summary>おうちの人へ</summary><p id="trip-report" class="note"></p>
     <p class="note">本の問題・問題IDでの確認・ログの保存は、ここから行います。問題IDで開いた問題は「確認モード」で、学習記録には残しません。</p>
     <div class="tools"><input id="lookup-id" placeholder="問題ID（例：history.book.312.1）" autocomplete="off"><button id="lookup-go" type="button">問題IDで開く</button></div>
     <p id="lookup-msg" class="note" role="status"></p>
@@ -869,14 +927,17 @@ footer{margin-top:14px;padding-top:6px;border-top:1px solid var(--edge);font-siz
     <button id="station-read" type="button">🔊 よむ</button>
   </div>
   <p class="lead" id="station-line"></p>
+  <label id="cold-label" hidden><input type="checkbox" id="cold"> {中級|ちゅうきゅう}・{上級|じょうきゅう}は {本|ほん}の カードを {見|み}ずに とく</label>
+  <div class="levels" id="station-levels"></div>
+  <p class="note">★ 8わり いじょう せいかい　↻ もういちど やってみよう</p>
+  <p class="note" id="station-msg" role="status"></p>
+  <div class="rowH" id="station-trip"></div>
   <div class="photos" id="station-photos"></div>
   <div class="people" id="station-people"></div>
   <h3 class="sub" id="words-head">ことばカード</h3>
   <div class="words" id="station-words"></div>
   <div class="tools" id="station-extra"></div>
-  <h3 class="sub">クイズに ちょうせん</h3>
-  <div class="levels" id="station-levels"></div>
-  <p class="note" id="station-msg" role="status"></p>
+
   <div class="neighbors"><button id="go-prev" type="button"></button><button id="go-line" type="button">{路線図|ろせんず}</button><button id="go-next" type="button"></button></div>
 </section>
 
@@ -1060,7 +1121,7 @@ function updateConnection(){
 }
 function selectOwner(next){
   if (cache && next === owner) return;
-  owner = next;
+  owner = next; loadTrip();
   cache = load("records:"+owner) || {queue:[], history:[]};
   updateConnection();
 }
@@ -1089,7 +1150,7 @@ window.addEventListener("message", event => {
     const sent = pending; pending = null;
     if (action === "hello") {
       hello = ack.status; profile = args.profile || null;
-      selectOwner(profile || "local");
+      selectOwner(profile || "local"); if(view==="menu")drawMenu();
       if (waitingLookup && !args.book && !bookRequested) { bookRequested = true; send("book"); }
       if (args.catalog_status) diagnostic("catalog",args.catalog_status);
       if (!sync()) flushLogs(true);
@@ -1147,11 +1208,13 @@ function photoFigure(p, withCaption=true){
 }
 
 // ---------- 画面の切りかえ ----------
-const TITLES = {menu:"時代たんけん", line:"じだいの えき", station:"時代たんけん", study:"カードを 読もう", quiz:"クイズ", book:"本の問題", edo:"江戸と いま"};
+const TITLES = {exp:"たび",menu:"れきしタイムトレイン", line:"じだいの えき", station:"時代たんけん", study:"カードを 読もう", quiz:"クイズ", book:"本の問題", edo:"江戸と いま"};
 function show(next){
   stopSpeech(); stopListening();
   view = next;
-  for (const v of ["menu","line","station","study","quiz","book","edo"]) $("v-"+v).hidden = v !== next;
+  $("homeH").hidden=next==="menu";
+  if(next!=="station")waitingExplore=null;
+  for (const v of Object.keys(TITLES)) $("v-"+v).hidden = v !== next;
   $("title").textContent = TITLES[next];
   if (next === "menu") drawMenu();
   if (next === "line") drawLine();
@@ -1180,44 +1243,400 @@ function nextTarget(){
   }
   return want ? {index:D.eras.findIndex(e=>levelExists(e.id, want)), level:want} : null;
 }
-function badges(era){ return [1,2,3].filter(l=>levelExists(era,l) && exploreDone(era,l)).map(l=>levelMenu(l).level_label[0]+"✔").join(" "); }
-function drawMenu(){
-  const target = nextTarget(), items = [];
-  if (target && target.index >= 0) {
-    const e = D.eras[target.index], m = levelMenu(target.level);
-    items.push({icon:"▶", title:(assignedLevel() ? "きょうの かだい：" : "つづきから：")+`${e.name}{時代|じだい}（${m.level_label}）`,
-                sub:`カードを {見|み}て、クイズ ${m.count}{問|もん}`, run:()=>openStation(target.index)});
+function levelMark(era,l){
+  const rows=(cache?.history||[]).filter(r=>r.era===era&&r.menu===levelMenu(l).id);
+  return rows.some(r=>r.total>0&&r.correct/r.total>=.8)?"★":rows.length?"↻":"";
+}
+function badges(era){ return [1,2,3].filter(l=>levelExists(era,l) && exploreDone(era,l)).map(l=>levelMenu(l).level_label[0]+levelMark(era,l)).join(" "); }
+// 旅の記録は学習者ごとに保存。正式なチャレンジの採点とは分離する。
+let bag, atlas, shelf="all", pageNo=0;
+const dayH=86400000, byEra=id=>D.eras.find(e=>e.id===id);
+const eraH=id=>byEra(id).name+"{時代|じだい}";
+const positionH=c=>eraIds().indexOf(c.era);
+const allH=()=>Object.values(atlas);
+function loadTrip(){
+  bag=load("trip2:"+owner)||{found:{},quests:{},routes:{},games:0,places:{}};
+  atlas={};
+  for(const [kind,rows] of [["person",D.people],["word",D.words],["photo",Object.values(D.photos)],["era",D.eras]]){
+    for(const x of rows){
+      const key=kind==="era"?"era_"+x.id:x.key||x.id;
+      atlas[key]={key,kind,era:x.era||x.id,name:x.name||x.caption.split(/[。！]/)[0],line:x.line||x.caption,pic:x.key?x:null};
+    }
   }
-  items.push({icon:"🚉", title:"{時代|じだい}を えらぶ", sub:"{縄文|じょうもん}から {令和|れいわ}まで（{路線図|ろせんず}）", run:()=>show("line")});
-  $("menu-grid").replaceChildren(...items.map(item=>{
-    const b = document.createElement("button"); b.type = "button";
-    b.innerHTML = `<span class="icon" aria-hidden="true">${item.icon}</span><span><b>${ruby(item.title)}</b><small>${ruby(item.sub)}</small></span>`;
-    b.onclick = () => { wake(); item.run(); };
-    return b;
-  }));
+}
+function keepH(){
+  if(!save("trip2:"+owner,bag)) $("connection").textContent="このたびの きろくを ほぞんできません。";
+}
+function noteH(c,ok,skill){
+  const r=bag.found[c.key] ||= {n:0,wins:0,due:0,skills:[]};
+  if(typeof ok==="boolean"){
+    const now=Date.now();
+    r.n++;
+    if(ok){
+      if(!r.skills.includes(skill)) r.skills.push(skill);
+      if(!r.wins || now>=r.due){
+        r.wins++;
+        r.due=now+dayH*[1,3,7,14,30][Math.min(4,r.wins-1)];
+      }
+    }else{r.wins=0;r.due=now+90000}
+    r.last=ok;
+  }
+  keepH();
+}
+function starsH(c){
+  const r=bag.found[c.key];
+  return !r?"◇":r.wins>=2?"👑":r.wins?"★":r.n?"↻":"☆";
+}
+function dueH(){return allH().filter(c=>bag.found[c.key]?.n && bag.found[c.key].due<=Date.now()).sort((a,b)=>bag.found[a.key].due-bag.found[b.key].due)}
+function elH(tag,parent,cls="",label=""){
+  const node=document.createElement(tag);node.className=cls;node.innerHTML=ruby(label);parent.append(node);return node;
+}
+function btnH(parent,label,fn,cls=""){
+  const b=elH("button",parent,cls,label);b.type="button";b.onclick=()=>{wake();fn()};return b;
+}
+function railH(parent,title,sub,i=0){
+  const box=elH("div",parent,"rail");
+  elH("b",box,"",title);elH("small",box,"",sub);
+  const x=10+Math.min(14,i)*16;
+  box.insertAdjacentHTML("beforeend",'<svg aria-hidden="true" viewBox="0 0 360 74"><circle cx="305" cy="23" r="17" fill="#ffd486"/><path d="M0 52L66 14L111 44L164 20L231 51L274 33L360 55V64H0Z" fill="#40737a"/><path d="M0 53Q78 29 176 51T360 40V65H0Z" fill="#689e91"/><path stroke="#e6d5b9" stroke-width="4" d="M0 63H360"/><path stroke="#fff0ca" stroke-width="3" stroke-dasharray="4 7" d="M0 68H360"/><g transform="translate('+x+',0)"><g class="train"><path fill="#fff6da" d="M0 56V30Q0 23 7 23H92Q103 23 113 40L117 49Q120 56 112 56Z"/><path stroke="#eb6746" stroke-width="5" d="M0 48H116"/><path stroke="#194858" stroke-width="9" stroke-dasharray="12 5" d="M6 35H104"/><path stroke="#163a48" stroke-width="3" d="M56 23V56"/><g fill="#162f3e"><circle cx="15" cy="57" r="5"/><circle cx="43" cy="57" r="5"/><circle cx="68" cy="57" r="5"/><circle cx="99" cy="57" r="5"/></g></g></g></svg>');
+}
+function drawMenu(){
+  const grid=$("menu-grid"), head=$("rail-head"), target=nextTarget();
+  grid.replaceChildren();head.replaceChildren();
+  const done=new Set(allH().filter(c=>bag.found[c.key]).map(c=>c.era)).size;
+  railH(head,"きょうは どこへ いこう？","🚉 "+done+" / 15 えき　　カード "+Object.keys(bag.found).length+" / "+allH().length+"　　なぞ "+Object.keys(bag.quests).length+" / "+questsH.length,done);
+  function item(icon,title,sub,fn,cls){
+    const b=btnH(grid,"",fn,cls);elH("span",b,"icon",icon);
+    const s=elH("span",b);elH("b",s,"",title);elH("small",s,"",sub);
+  }
+  if(target && target.index>=0 && assignedLevel())item("▶","きょうの かだい",D.eras[target.index].name+"・"+levelMenu(target.level).level_label,()=>openStation(target.index),"today");
+  const due=dueH();
+  if(due.length)item("↻","おもいだそう",Math.min(3,due.length)+" まいの ふくしゅう",()=>reviewH(due.slice(0,3)),"today");
+  item("🚆","たびに でる","すきな テーマで めぐる",routesMenu);
+  item("🔍","なぞを とく","ためして たしかめる",mysteries);
+  item("🏘️","まちを あるく","えどと いまを くらべる",townH);
+  item("🎮","ミニゲーム","つなぐ・さがす・ならべる",gamesH);
+  item("🎴","カードずかん","あつめた カードを みる",()=>albumH("all",0));
+  item("🚉","じだいの えき","ろせんずから えらぶ",()=>show("line"));
+  item("🏅","チャレンジ",target&&target.index>=0?"つぎは "+D.eras[target.index].name+"・"+levelMenu(target.level).level_label:"えきを えらんで クイズ",challengeH,"today");
+  const n=Object.values(bag.found);
+  $("trip-report").textContent="この端末の探究記録　発見 "+n.length+"枚 ／ 正解経験 "+n.filter(r=>r.skills.length).length+"枚 ／ 24時間以上あけて再正解 "+n.filter(r=>r.wins>=2).length+"枚 ／ ゲーム完走 "+bag.games+"回。探究とゲームは端末保存。メダル・学習時間の連携はチャレンジのみ。";
+}
+function panelH(title,back){
+  show("exp");$("title").textContent=plain(title);
+  const root=$("exp-body");root.replaceChildren();
+  const bar=elH("div",root,"rowH");
+  if(back)btnH(bar,"‹ もどる",back);
+  elH("strong",bar,"",title);
+  btnH(bar,"🔊 よむ",()=>speakEl([...root.querySelectorAll(".readH")]));
+  return root;
+}
+function sayH(parent,s,auto=true,cls="lead"){
+  const p=elH("p",parent,cls+" readH");speakable(p,s);if(auto)autoSpeak([p]);return p;
+}
+function tileH(parent,title,sub,fn,color){
+  const b=btnH(parent,"",fn);elH("b",b,"",title);elH("small",b,"",sub);if(color)b.style.setProperty("--stripe",color);return b;
+}
+function challengeH(){
+  const root=panelH("チャレンジ"), target=nextTarget();
+  if(target&&target.index>=0)btnH(root,"▶ "+D.eras[target.index].name+"・"+levelMenu(target.level).level_label,()=>openStation(target.index),"primary");
+  sayH(root,"すきな えきを えらぼう。ほかの じだいも まざるよ。",false);
+  const list=elH("div",root,"deck");
+  D.eras.forEach((e,i)=>tileH(list,e.name,badges(e.id)||"クイズへ",()=>openStation(i),e.color));
+}
+const routesH=[
+ ["🚆","のりもの","edo_nihonbashi meiji_kikansha taisho_tokyoeki showa_shinkansen reiwa_n700s","みちから レールへ。たくさんの ひとが いちどに とおくへ いけるように なったよ。"],
+ ["🌾","おこめ","kaizuka inasaku takayuka kenchi komesodo","たべものを とる くらしから、そだてて たくわえる くらしへ。おこめは とちの ゆたかさを はかる めやすにも なったよ。"],
+ ["🏯","ぶしと おしろ","bushi yoritomo yoshimitsu nobunaga azuchi_matsumoto ieyasu sankin","ぶしが ちからを もち、ばくふを ひらいたよ。いくさの あと、だいみょうを まとめる きまりも できたよ。"],
+ ["🏛️","たてもの","jomon_house yayoi_souko asuka_horyuji nara_shosoin heian_byodoin muromachi_kinkaku taisho_tokyoeki heisei_skytree","すむ、しまう、いのる、あつまる。つかいみちで かたちが どう ちがうかな？"],
+ ["📜","ことばと まなび","manyoshu kana genji terakoya internet ai","かく ひと、よむ ひと、はなれた ひとに とどける ほうほう。なにが かわったかな？"],
+ ["🌏","うみの むこう","toraijin kenzuishi kentoshi genko teppo edo_dejima kurofune kaika","うみを わたって ひとや ものが いききしたよ。あたらしい ぎじゅつも つたわったよ。"],
+ ["🗾","みやこと せいじ","yamatai taika heijokyo heiankyo bakufu edobakufu ishin haihan kenpo","だれが どこで くにを まとめたのかな？ みやこと ばくふの ばしょに ちゅうもくしよう。"],
+ ["🎨","うつわと げいじゅつ","jomon_doki yayoidoki kofun_haniwa muromachi_noh suibokuga ukiyoe edo_nami","つかう うつわ、おはかに ならべる はにわ、みて たのしむ え。なにを つたえたいのかな？"]
+];
+function routeCards(i){return routesH[i][2].split(" ").map(k=>atlas[k]).filter(Boolean)}
+function routesMenu(){
+  const root=panelH("テーマの たび");
+  btnH(root,"🚉 じだいの ろせんず",()=>show("line"));
+  const list=elH("div",root,"deck");
+  routesH.forEach(([icon,name],i)=>{
+    const a=routeCards(i),count=a.filter(c=>bag.routes[i]?.includes(c.key)).length;
+    tileH(list,icon+" "+name,(count===a.length?"✓ ":"")+count+" / "+a.length+" かしょ",()=>travelH(i,Math.max(0,a.findIndex(c=>!bag.routes[i]?.includes(c.key)))));
+  });
+}
+function travelH(i,j){
+  const a=routeCards(i),c=a[j],route=routesH[i],root=panelH(route[1],routesMenu);
+  const seen=bag.routes[i] ||= [];if(!seen.includes(c.key))seen.push(c.key);
+  noteH(c);railH(root,eraH(c.era),(j+1)+" / "+a.length+"　"+c.name,positionH(c));
+  const row=elH("div",root,"rowH");
+  a.forEach((v,k)=>btnH(row,(seen.includes(v.key)?"✓ ":"")+(k+1),()=>travelH(i,k),j===k?"chosen":""));
+  if(c.pic)root.append(photoFigure(c.pic,false));
+  sayH(root,(j&&a[j-1].era!==c.era?byEra(a[j-1].era).name+"から "+eraH(c.era)+"へ。":"")+(!c.pic?c.name+"。":"")+c.line);
+  if(j===a.length-1){
+    sayH(root,route[3],false,"reply");
+    btnH(root,"この たびで ならべかえ",()=>orderH(a,false,()=>travelH(i,j)),"primary");
+    btnH(root,"つぎの たびへ",routesMenu);
+  }else btnH(root,"つぎへ ▶ "+a[j+1].name,()=>travelH(i,j+1),"primary");
+  const links=elH("div",root,"rowH");
+  btnH(links,"この えきへ",()=>openStation(positionH(c)));
+  btnH(links,"カードを みる",()=>detailH(c,()=>travelH(i,j)));
+  const q=questsH.findIndex(q=>q[0]===c.key);if(q>=0)btnH(links,"🔍 なぞを とく",()=>questH(q));
+}
+
+// 選択の結果を見て、手を変えてやり直せる実験。
+const questsH=[
+ ["takayuka","🌾","おこめを まもれ","じめじめした じめん。おこめを どこに おく？","ゆかを たかくする","かぜが とおり、じめんの しめりけから おこめを まもれるね。","つちの うえに ひろげる","つちの しめりけが おこめに つたわったよ。","あなを ほって いれる","あめが ふると あなに みずが たまったよ。"],
+ ["sankin","🏯","だいみょうの たび","くにと えどを いききする だいみょう。たくさんの おともを つれて とおくへ いくと？","やどや ごはんに おかねが かかる","まいにちの やどや しょくじが ひつよう。みちぞいの まちも にぎわったよ。","たびの おかねが いらない","あるいても みんなの ごはんが いるよ。","みちの やどが いらなくなる","いちにちでは つかないよ。よるは どこに とまろう？"],
+ ["kenchi","📏","たんぼを しらべよう","むらごとに おさめる おこめを きめたい。なにを しらべる？","たんぼの ひろさと とれだか","とれる おこめの めやすが わかれば、ねんぐを きめる もとに なるよ。","いえの やねの いろ","おなじ いろでも おこめの りょうは ちがったよ。","むらの なまえの ながさ","なまえが みじかい むらにも おおきな たんぼが あったよ。"],
+ ["terakoya","🧮","おみせの おてつだい","えどの おみせで ねだんを かいて おつりを わたすよ。なにを ならう？","よみかきと そろばん","ちょうめんに かき、そろばんで おつりを けいさんできたよ。","けんじゅつだけ","つよく なったね。おつりは どうやって だす？","うたの れんしゅうだけ","うたは じょうずに なったね。ねだんを かくには？"],
+ ["meiji_kikansha","🚂","にもつを はこべ","せんろで つながる ふたつの まち。おもい にもつを いちどに たくさん はこびたい！","きかんしゃで かしゃを ひく","かしゃを つなげば、たくさんの にもつを まとめて はこべるね。","ひとりで せおう","ひとつで せなかが いっぱい。のこりは どうする？","かごを ひとつ もって あるく","かごに はいりきらないよ。なんども おうふくする ことに！"],
+ ["ukiyoe","🎨","おなじ えを くばろう","えどの まちで おなじ えを なんまいも つくるには？","きの いたに ほって する","いたに いろを つけて なんども すれるよ。うきよえの はんがの くふうだね。","いちまいを ちいさく きる","ひとりに えの いちぶしか わたらないよ。","いちまいを まるめる","もちやすく なったけれど、まだ いちまいだよ。"],
+ ["shinkansen","🚄","はやい れっしゃの みち","ゆっくり はしる れっしゃが まえに いるよ。どうすれば まえの れっしゃを またずに すすむ？","べつの せんろを つくる","はしる みちを わけると、おそい れっしゃに おいついて まつ ことが へるよ。","おなじ せんろで まつ","まえが あくまで すすめないね。","れっしゃの いろを かえる","いろが かわっても まえには れっしゃが いるね。"],
+ ["internet","💻","とおくへ しらせよう","うみの むこうに いる ともだちへ いますぐ しゃしんを おくりたい。","ネットで おくる","しゃしんを データにして、はなれた ひとにも すぐに とどけられるよ。","ふねで てがみを おくる","ふねが つくまで ひにちが かかるよ。","おおごえで よぶ","こえでは しゃしんを みせられないよ。"]
+];
+function mysteries(){
+  const root=panelH("なぞを とく"),grid=elH("div",root,"deck");
+  questsH.forEach(([key,icon,title],i)=>tileH(grid,icon+" "+title,(bag.quests[key]?"✓ ":"")+eraH(atlas[key].era),()=>questH(i)));
+}
+function questH(i){
+  const [key,icon,title,prompt,...opts]=questsH[i],c=atlas[key],root=panelH(title,mysteries);
+  sayH(root,prompt);
+  const scene=elH("div",root,"story");scene.style.cssText="text-align:center;font-size:2rem";scene.textContent=icon;
+  const controls=elH("div",root),reply=elH("div",root);reply.setAttribute("aria-live","polite");
+  let clean=true;
+  for(const k of shuffle([0,2,4])){
+    const b=btnH(controls,opts[k],()=>{
+      reply.replaceChildren();b.disabled=true;
+      scene.textContent=key==="takayuka"?["🌾","🌾💧","🌧️🌾💧"][k/2]:icon+(k?" 💭":" ✨");
+      if(key==="takayuka")scene.style.background="linear-gradient(white "+[76,48,25][k/2]+"%,#bddde3 0)";
+      if(k){clean=false;sayH(reply,opts[k+1]+" もういちど ためそう。",true,"reply retryH");return}
+      controls.replaceChildren();bag.quests[key]=true;noteH(c);
+      sayH(reply,opts[1]+" "+eraH(c.era)+"。"+c.line,true,"reply");
+      if(c.pic||key==="takayuka")reply.append(photoFigure(c.pic||D.photos.yayoi_souko,false));
+      btnH(reply,clean?"★ カードを みる":"☆ カードを みる",()=>detailH(c,()=>questH(i)),"primary");
+      btnH(reply,"ほかの なぞへ",mysteries);
+    });
+    b.style.cssText="display:block;width:100%;margin:7px 0";
+  }
+}
+const placesH=[["🏠","ながや","home meal light"],["🍜","みせ","food shopping clothes"],["🪵","しごとば","work printing"],["📚","てらこや","school"],["🪣","いどば","water fire"],["🌉","にほんばし","horse travel mail"]];
+function townH(){
+  const root=panelH("えどを あるく");
+  sayH(root,"いきたい ばしょを おして、いまと くらべよう。",false);
+  const grid=elH("div",root,"deck");grid.id="townH";
+  for(const [icon,name,keys] of placesH){
+    const list=keys.split(" ");
+    const b=btnH(grid,"",()=>townStop(name,list,0));elH("b",b,"",icon);elH("span",b,"",name+" "+list.filter(k=>bag.places[k]).length+"/"+list.length);
+  }
+  btnH(root,"🔍 えどに なかったものは？",()=>intruderH("edo",townH),"primary");
+  btnH(root,"ぜんぶの えを みる",openEdo);
+}
+function townStop(name,list,i){
+  const root=panelH(name,townH),row=elH("div",root,"rowH"),key=list[i],data=cards.find(x=>x.key===key);
+  list.forEach((k,j)=>btnH(row,["ひとつめ","ふたつめ","みっつめ"][j],()=>townStop(name,list,j),i===j?"chosen":""));
+  const points=[];
+  const pair=elH("div",root,"pair");
+  ["えど","いま"].forEach((label,j)=>{
+    const fig=elH("figure",pair,"side"),img=elH("img",elH("div",fig,"half"));
+    img.alt=data.alts[j];setImg(img,D.edo[key]);
+    const cap=elH("figcaption",fig,"",label),box=fig.querySelector(".half");
+    const pin=elH("span",box,"pinH"),mark=elH("span",box,"markH");
+    pin.hidden=mark.hidden=true;
+    const [x,y]=data.marks[j];
+    mark.style.left=x+"%";mark.style.top=y+"%";
+    box.setAttribute("role","button");box.setAttribute("aria-label",label+"の えを しらべる");box.tabIndex=0;
+    function point(px,py){
+      pin.style.left=px+"%";pin.style.top=py+"%";pin.hidden=false;
+      cap.textContent=label+" ✓";
+    }
+    box.onclick=ev=>{
+      const r=box.getBoundingClientRect();
+      point((ev.clientX-r.left)*100/r.width,(ev.clientY-r.top)*100/r.height);
+    };
+    box.onkeydown=ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();point(x,y)}};
+    points.push(()=>{mark.hidden=false;cap.textContent=data.captions[j]});
+
+  });
+  sayH(root,"きになる ところを タッチしよう。なにが かわったかな？ おなじ ところも あるかな？");
+  const check=btnH(root,"はっけんを たしかめる",()=>{
+    points.forEach(fn=>fn());bag.places[key]=true;keepH();
+    elH("small",root,"","🔵 きみの はっけん　🟠 ここにも ちゅうもく");
+    check.remove();const p=sayH(root,data.fact,false,"reply");p.innerHTML='<span class="k" data-say="'+esc(data.narration)+'">'+esc(data.fact)+'</span>';autoSpeak([p]);
+    btnH(root,"もう ひとつ みる",()=>i+1<list.length?townStop(name,list,i+1):townH(),"primary");
+    btnH(root,"くわしく みる",()=>{edoCurrent=data;openEdo()});
+  },"primary");
+}
+function albumH(filter=shelf,page=pageNo){
+  shelf=filter;const root=panelH("カードずかん"),row=elH("div",root,"rowH");
+  const types={all:"ぜんぶ",found:"はっけん",new:"まだ",person:"ひと",word:"ことば",photo:"しゃしん",era:"じだい"};
+  for(const [k,name] of Object.entries(types))btnH(row,name,()=>albumH(k,0),k===filter?"chosen":"");
+  const list=allH().filter(c=>filter==="all"||filter===c.kind||(filter==="found"&&bag.found[c.key])||(filter==="new"&&!bag.found[c.key])).sort((a,b)=>positionH(a)-positionH(b));
+  const size=8;pageNo=Math.max(0,Math.min(page,Math.ceil(list.length/size)-1));
+  elH("small",root,"","☆ はっけん　★ せいかい　👑 べつのひも せいかい");
+  const nav=elH("div",root,"rowH");
+  btnH(nav,"◀",()=>albumH(filter,pageNo-1)).disabled=!pageNo;
+  elH("strong",nav,"",list.length?(pageNo+1)+" / "+Math.ceil(list.length/size)+"（"+list.length+" まい）":"まだ ないよ");
+  btnH(nav,"▶",()=>albumH(filter,pageNo+1)).disabled=(pageNo+1)*size>=list.length;
+  const grid=elH("div",root,"deck");
+  for(const c of list.slice(pageNo*size,pageNo*size+size)){
+    const entry=elH("article",grid);
+    if(c.pic){const f=photoFigure(c.pic,false);entry.append(f);f.querySelector("img").onclick=()=>detailH(c,()=>albumH())}
+    tileH(entry,starsH(c)+" "+c.name,c.kind==="era"?byEra(c.era).start:eraH(c.era),()=>detailH(c,()=>albumH()),byEra(c.era).color);
+  }
+}
+function detailH(c,back){
+  noteH(c);const root=panelH("カード",back);
+  elH("h2",root,"",starsH(c)+" "+c.name);
+  if(c.pic)root.append(photoFigure(c.pic,false));
+  sayH(root,eraH(c.era)+"。"+(c.kind==="person"||c.kind==="word"?c.name+"。":"")+c.line);
+  btnH(root,"この カードで れんしゅう",()=>reviewH([c],()=>detailH(c,back)),"primary");
+  const row=elH("div",root,"rowH");btnH(row,"えきへ",()=>openStation(positionH(c)));
+  routesH.forEach((r,i)=>{const j=routeCards(i).indexOf(c);if(j>=0)btnH(row,r[0]+" "+r[1],()=>travelH(i,j))});
+  const q=questsH.findIndex(x=>x[0]===c.key);if(q>=0)btnH(row,"なぞを とく",()=>questH(q));
+}
+
+// ミニゲーム。訂正後の正解で最初の結果を上書きしない。
+const kindH=k=>allH().filter(c=>c.kind===k);
+function gamesH(){
+  const root=panelH("ミニゲーム"),grid=elH("div",root,"deck");
+  const modes=[
+    ["🚃 じだいの れんけつ","ふるい えきから つなごう",()=>orderH(kindH("era"),false,gamesH)],
+    ["🖼️ しゃしんの たび","じだいの じゅんに ならべよう",()=>orderH(kindH("photo"),false,gamesH)],
+    ["👀 どっちが むかし？","ふたつの しゃしんを くらべよう",()=>orderH(kindH("photo"),true,gamesH)],
+    ["🕵️ タイムパトロール","みらいの ものを さがそう",()=>intruderH(null,gamesH)],
+    ["🤝 だれの しごと？","ひとと したことを むすぼう",()=>pairsH("person")],
+    ["🚉 まいごの ひと","ぴったりの えきに おくろう",()=>pairsH("station")],
+    ["🧩 ことばあわせ","いみと ことばを むすぼう",()=>pairsH("word")],
+    ["🔁 おもいだそう","ふくしゅうと あたらしい 3まい",()=>reviewH(practiceH(),gamesH)],
+    ["🏠 むかしと いま","おなじ やくめを むすぼう",()=>pairsH("life")]
+  ];
+  for(const args of modes)tileH(grid,...args);
+}
+function practiceH(){
+  const list=shuffle(allH());
+  return [...new Set([...dueH(),...list.filter(c=>bag.found[c.key]?.last===false),...list.filter(c=>!bag.found[c.key]),...list])].slice(0,3);
+}
+function finishH(root,again,back,correct,total){
+  bag.games++;keepH();
+  elH("h3",root,"","🎫 ゴール！ はじめに できたのは "+correct+" / "+total);
+  const row=elH("div",root,"rowH");btnH(row,"もういちど",again);btnH(row,"ほかへ",back);btnH(row,"ずかん",()=>albumH("found",0));
+}
+function differentH(pool,n){
+  const m=new Map();for(const c of shuffle(pool))if(!m.has(c.era))m.set(c.era,c);
+  return [...m.values()].slice(0,n);
+}
+function orderH(pool,two,back){
+  const root=panelH(two?"どっちが むかし？":"れんけつ",back);
+  const a=differentH(pool,two?2:3).sort((a,b)=>positionH(a)-positionH(b));
+  sayH(root,two?"ふるい じだいの ほうを おそう。":"カードの じだいが ふるい じゅんに おして、れっしゃを つなごう。");
+  const track=elH("div",root,"trackH","🚂"),grid=elH("div",root,"deck"),fb=elH("div",root);
+  let step=0,errors=0,missed=false;
+  for(const c of shuffle(a)){
+    const entry=elH("article",grid);
+    const b=btnH(entry,c.pic?"えらぶ":c.name,()=>{
+      fb.replaceChildren();
+      if(c!==a[step]){
+        if(!missed){errors++;missed=true;noteH(a[step],false,"order")}
+        sayH(fb,eraH(c.era)+"。もっと まえの カードが あるよ。",true,"reply retryH");return;
+      }
+      if(!missed && step<a.length-1)noteH(c,true,"order");else noteH(c);
+      b.disabled=true;elH("span",track,"onH",byEra(c.era).name);
+      missed=false;step++;
+      if(two||step===a.length){
+        grid.remove();if(two)elH("span",track,"onH",byEra(a[1].era).name);
+        sayH(fb,a.map(x=>eraH(x.era)+(x.kind==="era"?"":"の "+x.name)).join("、つぎは ")+"。",true,"reply");
+        finishH(root,()=>orderH(pool,two,back),back,step-errors,step);
+      }else sayH(fb,eraH(c.era)+"。つぎは？",true,"reply");
+    });
+    if(c.pic){const fig=photoFigure(c.pic,false);entry.prepend(fig);fig.querySelector("img").onclick=()=>b.click();b.setAttribute("aria-label",plain(c.name))}
+  }
+}
+function intruderH(fixed,back){
+  const choices=["jomon","yayoi","kofun","nara","heian","kamakura","muromachi","azuchi","edo","meiji"];
+  const era=fixed||shuffle(choices)[0],root=panelH("タイムパトロール",back);
+  const photos=kindH("photo"),a=shuffle(photos.filter(c=>c.era===era)).slice(0,2);
+  const future=shuffle(photos.filter(c=>positionH(c)>eraIds().indexOf(era)&&positionH(c)>=10))[0];
+  sayH(root,eraH(era)+"に タイムスリップ！ この ころ まだ なかったものは どれ？");
+  const grid=elH("div",root,"deck"),fb=elH("div",root);let clean=true;
+  for(const c of shuffle([...a,future])){
+    const entry=elH("article",grid),fig=photoFigure(c.pic,false);entry.append(fig);
+    const b=btnH(entry,c.name,()=>{
+      fb.replaceChildren();
+      if(c!==future){
+        if(clean)noteH(future,false,"future");clean=false;b.disabled=true;
+        sayH(fb,c.line+" この じだいの なかまだよ。",true,"reply retryH");return;
+      }
+      if(clean)noteH(c,true,"future");grid.remove();
+      sayH(fb,eraH(c.era)+"から きたよ。"+c.line,true,"reply");
+      finishH(root,()=>intruderH(fixed,back),back,+clean,1);
+    });
+    fig.querySelector("img").onclick=()=>b.click();
+  }
+}
+const lifeH=[["あんどん","でんとう","あかり"],["ひきゃく","メール","しらせを とどける"],["てらこや","がっこう","まなぶ"],["いど","すいどう","みずを える"],["かごで いどう","タクシー","ひとを はこぶ"],["かまど","ガスコンロ","りょうり"]];
+function pairsH(mode){
+  const root=panelH(mode==="life"?"むかしと いま":"ペアを つくろう",gamesH);
+  const a=mode==="life"?shuffle(lifeH).slice(0,3).map(([name,line,hint])=>({name,line,hint})):
+    mode==="station"?differentH(kindH("person"),3):shuffle(kindH(mode)).slice(0,3);
+  sayH(root,mode==="life"?"むかしと いま。おなじ やくめの ペアを つくろう。":mode==="station"?"ひとを えらんで、かつやくした じだいに おくろう。":"なまえと せつめいを ひとつずつ おそう。");
+  const grid=elH("div",root,"deck"),left=elH("div",grid),right=elH("div",grid),fb=elH("div",root);
+  let picked=[null,null],done=0;const missed=new Set();
+  for(const side of [0,1])for(const c of shuffle(a)){
+    const label=side?(mode==="station"?eraH(c.era):c.line):c.name;
+    const b=btnH(side?right:left,"",()=>{
+      picked[side]?.b.classList.remove("chosen");picked[side]={b,c};b.classList.add("chosen");
+      fb.replaceChildren();if(!picked.every(Boolean)){autoSpeak([b]);return}
+      const [x,y]=picked;picked=[null,null];x.b.classList.remove("chosen");y.b.classList.remove("chosen");
+      if(x.c!==y.c){
+        if(!missed.has(x.c)&&x.c.key)noteH(x.c,false,mode);
+        missed.add(x.c);sayH(fb,"もういちど。ヒントは "+(x.c.hint|| (mode==="station"?x.c.line:eraH(x.c.era))),true,"reply retryH");return;
+      }
+      if(!missed.has(c)&&c.key)noteH(c,true,mode);
+      x.b.disabled=y.b.disabled=true;x.b.classList.add("chosen");y.b.classList.add("chosen");
+      sayH(fb,c.name+"。"+(c.hint||eraH(c.era)+"。"+c.line),true,"reply");
+      if(++done===3)finishH(root,()=>pairsH(mode),gamesH,3-missed.size,3);
+    });
+    b.style.cssText="display:block;width:100%;margin-bottom:8px;font-size:.91rem";speakable(b,label);
+  }
+}
+function reviewH(list,back=()=>show("menu"),i=0,errors=[]){
+  const c=list[i],root=panelH("おもいだそう "+(i+1)+" / "+list.length,back);
+  const id=c.kind==="era"?"history.eras.desc."+c.era:"history."+c.kind+"."+c.key;
+  const q=makeQuestion(id);
+  if(c.pic)root.append(photoFigure(c.pic,false));
+  sayH(root,q.prompt);
+  const grid=elH("div",root,"deck");
+  for(const opt of q.options)btnH(grid,q.label(opt),()=>{
+    grid.remove();const ok=opt===q.correct;noteH(c,ok,"recall");if(!ok)errors.push(c);
+    sayH(root,(ok?"せいかい！ ":"こたえは ")+q.label(q.correct)+"。"+q.explain,true,ok?"reply":"reply retryH");
+    if(i+1<list.length)btnH(root,"つぎへ ▶",()=>reviewH(list,back,i+1,errors),"primary");
+    else finishH(root,()=>reviewH(errors.length?errors:list,back),back,list.length-errors.length,list.length);
+  });
+}
+function cardForH(id){
+  const a=id.split(".");
+  return a[1]==="eras"?a[2]==="desc"?atlas["era_"+a[3]]:null:["photo","person","word"].includes(a[1])?atlas[a[2]]:null;
 }
 
 // ---------- 路線図と駅 ----------
-function visited(){ return new Set(load("visited") || []); }
+
 function drawLine(){
-  const total = D.eras.reduce((s,e)=>s+e.years,0);
+
   $("lengths").replaceChildren(...D.eras.map(e=>{ const s=document.createElement("span"); s.style.flex=String(e.years); s.style.background=e.color; s.title=plain(e.name); return s; }));
   $("len-left").innerHTML = ruby("{縄文|じょうもん}は とても {長|なが}い");
   $("len-right").innerHTML = ruby("{令和|れいわ}は はじまったばかり");
   $("line-note").innerHTML = ruby("{上|うえ}の {帯|おび}は、{時代|じだい}の {長|なが}さくらべ。{駅|えき}を おすと、その{時代|じだい}の くらしが {見|み}られるよ。");
-  const seen = visited();
   $("line").replaceChildren(...D.eras.map((e,i)=>{
     const li = document.createElement("li"), b = document.createElement("button"); b.type = "button";
-    b.innerHTML = `<span class="dot" style="border-color:${e.color}"></span><span><span class="st-name">${ruby(e.name)}</span><br><span class="st-start">${ruby(e.start)}</span></span><span class="badges">${esc(badges(e.id))}</span>`;
+    b.innerHTML = `<span class="dot" style="border-color:${e.color}"></span><span><span class="st-name">${ruby(e.name)}</span><br><span class="st-start">${ruby(e.start)}</span></span><span class="badges">${esc((bag.found["era_"+e.id]?"☆ ":"")+badges(e.id))}</span>`;
     b.onclick = () => { wake(); openStation(i); };
     li.append(b); return li;
   }));
-  void total;
+
 }
 function openStation(i){
   station = i; const e = D.eras[i];
   show("station");
-  const seen = visited(); seen.add(e.id); save("visited",[...seen]);
   $("sign").style.borderColor = e.color;
   $("sign-start").innerHTML = ruby(e.start);
   $("sign-name").innerHTML = ruby(e.name);
@@ -1238,6 +1657,12 @@ function openStation(i){
   $("station-extra").replaceChildren();
   if (e.id === "edo") { const b = document.createElement("button"); b.type = "button"; b.innerHTML = ruby("🏮 {江戸|えど}と いまを {見|み}くらべる"); b.onclick = () => { wake(); openEdo(); }; $("station-extra").append(b); }
   drawLevels();
+  const links=$("station-trip");links.replaceChildren();
+  noteH(atlas["era_"+e.id]);
+  routesH.forEach((r,i)=>{const j=routeCards(i).findIndex(c=>c.era===e.id);if(j>=0)btnH(links,r[0]+" "+r[1],()=>travelH(i,j))});
+  if(e.id==="edo")btnH(links,"まちを あるく",townH);
+  const past=cmQuizResults(), misses=baseIds(e.id).filter(id=>past[id]?.last===false).map(cardForH).filter(Boolean);
+  if(misses.length)btnH(links,"↻ まちがえた カード",()=>reviewH(misses.slice(0,3),()=>openStation(station)));
   const prev = D.eras[i-1], next = D.eras[i+1];
   $("go-prev").innerHTML = prev ? "◀ " + ruby(prev.name) : ""; $("go-prev").disabled = !prev; $("go-prev").style.visibility = prev ? "" : "hidden";
   $("go-next").innerHTML = next ? ruby(next.name) + " ▶" : ""; $("go-next").disabled = !next; $("go-next").style.visibility = next ? "" : "hidden";
@@ -1261,10 +1686,11 @@ $("go-line").onclick = () => { wake(); show("line"); };
 function drawLevels(){
   const e = D.eras[station];
   $("station-msg").textContent = "";
+  $("cold-label").hidden=!levelExists(e.id,2);
   $("station-levels").replaceChildren(...[1,2,3].filter(l=>levelExists(e.id,l)).map(level=>{
     const m = levelMenu(level), open = levelOpen(e.id, level), done = exploreDone(e.id, level);
     const b = document.createElement("button"); b.type = "button"; b.className = (level===1 ? "primary" : "") + (done ? " done" : "");
-    b.innerHTML = ruby(`${open ? "" : "🔒 "}${m.level_label}（${m.count}{問|もん}）${done ? " ✔" : ""}`);
+    b.innerHTML = ruby(`${open ? "" : "🔒 "}${m.level_label}（${m.count}{問|もん}）${done ? " "+levelMark(e.id,level) : ""}`);
     b.onclick = () => {
       wake();
       if (!open) { $("station-msg").innerHTML = ruby(`${levelMenu(level-1).level_label}を おわると、${m.level_label}が ひらくよ。`); resize(); return; }
@@ -1295,6 +1721,16 @@ function pickExplore(era, level){
   // 同じ文の空らんは つづけて出す（カードも1枚にまとまる）。
   book.sort((a,b)=>a.item.no-b.item.no || a.index-b.index);
   const base = cmPriorityFirst(shuffle(baseIds(era)), q=>[q], results).slice(0, m.count-nBook);
+  // 比較問題は最大2問。選んだ駅の資料も候補に残す。
+  const near=eraIds().filter(e=>e!==era && Math.abs(eraIds().indexOf(e)-eraIds().indexOf(era))<=2);
+  const pool=near.flatMap(baseIds);
+  let limit=Math.min(2,base.length-1);
+  for(const [i,id] of base.entries()){
+    const prefix=["history.photo.","history.eras.desc."].find(p=>id.startsWith(p));
+    if(!prefix || limit<=0 || Math.random()>=0.55 || results[id]?.last===false)continue;
+    const choices=pool.filter(q=>q.startsWith(prefix)&&!base.includes(q));
+    if(choices.length){base[i]=cmPriorityFirst(choices,q=>[q],results)[0];limit--}
+  }
   return [...base, ...book.map(p=>p.id)];
 }
 let waitingExplore = null, study = null;
@@ -1310,6 +1746,7 @@ function startExplore(index, level){
   if (ids.length !== m.count) { $("station-msg").textContent = "問題を用意できませんでした。"; diagnostic("quiz_error",{qid:m.id}); return; }
   const bookIds = ids.filter(id=>id.startsWith("history.book."));
   if (!bookIds.length) { startQuiz(m.id, null, {era:e.id, ids}); return; }
+  if($("cold").checked){startQuiz(m.id,null,{era:e.id,ids,cold:true});return}
   study = {menu:m.id, era:e.id, ids};
   $("station-msg").textContent = "";
   show("study");
@@ -1371,12 +1808,12 @@ function makeQuestion(id){
   }
   if ((m = id.match(/^history\.photo\.([a-z0-9_]+)$/))) {
     const p = D.photos[m[1]], opts = shuffle([p.era, ...nearEras(p.era)]);
-    return {id, kind:"era", prompt:"この{写真|しゃしん}は どの{時代|じだい}の もの？", photo:p, options:opts, correct:p.era,
+    return {id, kind:"era", prompt:"この{写真|しゃしん}の なかみと ゆかりの ある {時代|じだい}は？", photo:p, options:opts, correct:p.era,
             label:eraLabel, say:x=>D.eras.find(e=>e.id===x).reading, explain:p.caption};
   }
   if ((m = id.match(/^history\.person\.([a-z]+)$/))) {
     const p = personById(m[1]);
-    const others = shuffle(D.people.filter(x=>x.id!==p.id && x.era!==p.era)).slice(0,2).map(x=>x.id);
+    const others = shuffle(D.people.filter(x=>x.id!==p.id)).slice(0,2).map(x=>x.id);
     return {id, kind:"person", prompt:`「${p.line}」 これは だれ？`, options:shuffle([p.id,...others]), correct:p.id,
             label:x=>personById(x).name, say:x=>personById(x).reading,
             explain:`${p.name}。${eraLabel(p.era)}{時代|じだい}の {人|ひと}です。`};
@@ -1398,7 +1835,7 @@ function makeQuestion(id){
 // 出題の優先（2026-12-17、ちょこまな共通）：
 // ①やったことない問題（答えた記録がない）と前回まちがえた問題を先に（その中はランダム）。
 // ②次に、正解したことはあるが正解率が低い問題（80%未満）を正解率の低い順に。③その次に、しばらく出ていない問題（最後に答えた日が古い順）。
-function cmQuizResults(){ return load("quiz-results") || {}; }
+function cmQuizResults(){return load("quiz-results") || {}}
 function cmPriorityKey(id, results){
   const r = results[id];
   if (!r || typeof r !== "object" || r.last === false) return [0, Math.random()];
@@ -1491,7 +1928,7 @@ function startQuiz(menu, single=null, round=null){
   const ids = single ? [single] : round.ids;
   if (!ids.length) return;
   quiz = {menu, lookup:!!single, ids, index:0, results:[], attempt: single ? null : {
-    id:uuid(), menu, era:round.era, content_version:D.version, started:time(), ended:null, status:"active", questions:[], intervals:[],
+    id:uuid(), menu, era:round.era, cold:!!round.cold, content_version:D.version, started:time(), ended:null, status:"active", questions:[], intervals:[],
     voice:settings.voice, rate:settings.rate, assignment:args.assignment?.menu_id===menu ? args.assignment.plan_item_id : null}};
   show("quiz"); $("lookup-banner").hidden = !single;
   diagnostic("quiz_start",{menu, lookup:!!single});
@@ -1528,7 +1965,10 @@ function answer(opt, method){
   wake(); stopListening(); stopSpeech();
   const q = quiz.q, right = opt === q.correct;
   quiz.answered = true; quiz.results[quiz.index] = right;
-  if (!quiz.lookup) cmRecordResult(q.id, right);
+  if (!quiz.lookup) {
+    cmRecordResult(q.id,right);
+    const c=cardForH(q.id);if(c)noteH(c,right,"challenge");
+  }
   if (quiz.attempt) Object.assign(quiz.attempt.questions.at(-1), {choice:opt, answered:time(), input_method:method, heard_full:!!quiz.heardFull});
   diagnostic("answer",{qid:q.id, correct:right, method, ms:Math.round(performance.now()-quiz.shownAt)});
   for (const b of $("choices").querySelectorAll("button")) {
@@ -1921,8 +2361,9 @@ function download(name, data){
   const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $("export-log").onclick = () => download("history-ui-network-log.json",{version:D.version,build:args.build,records:load("ui-log")||[]});
-$("export-records").onclick = () => download("history-records.json",{version:D.version,owner,records:cache});
+$("export-records").onclick = () => download("history-records.json",{version:D.version,owner,records:cache,trip:bag});
 
+$("homeH").onclick=()=>{leaveQuiz();study=null;show("menu")};
 function init(){
   D = args.data;
   if (args.speech_speed && !load("settings")?.rate_set) settings.rate = args.speech_speed;
